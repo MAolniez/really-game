@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REALLY V12 · MANUAL</title>
+<title>REALLY V14 · MULTIPLAYER</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif}
@@ -88,7 +88,7 @@ canvas{display:block}
 <body>
 
 <div id="hud">
-<strong>REALLY · V12</strong><br>
+<strong>REALLY · V14</strong><br>
 Prędkość: <span id="speed">0</span> km/h<br>
 Skrzynia: <span id="transmissionHud">MANUAL</span><br>
 Bieg: <span id="gearHud">N</span> · Obroty: <span id="rpmHud">800</span> rpm<br>
@@ -110,7 +110,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
 <div id="status">Ładowanie grafiki 3D...</div>
 
 <div id="startScreen">
- <h1>WITAJ W REALLY V12</h1>
+ <h1>WITAJ W REALLY V14</h1>
  <p class="subtitle">Wybierz mapę, pojazd i wygląd swojej postaci</p>
 
  <div class="startPanels">
@@ -128,6 +128,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
    <button class="vehicleChoice" data-vehicle="1">CIĄGNIK</button>
    <button class="vehicleChoice" data-vehicle="2">URSUS C-330</button>
    <button class="vehicleChoice" data-vehicle="3">AUDI QUATTRO</button>
+   <button class="vehicleChoice" data-vehicle="4">BMW 320i · BIAŁE</button>
    <p class="vehicleDescription">BMW E36 · 150 km/h</p>
   </div>
 
@@ -222,6 +223,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
    <button class="vehicleChoice" data-vehicle="1">CIĄGNIK</button>
    <button class="vehicleChoice" data-vehicle="2">URSUS C-330</button>
    <button class="vehicleChoice" data-vehicle="3">AUDI QUATTRO</button>
+   <button class="vehicleChoice" data-vehicle="4">BMW 320i · BIAŁE</button>
    <p class="vehicleDescription">BMW E36 · 150 km/h</p>
   <button id="applyVehicleButton">ZASTOSUJ POJAZD</button>
   <button id="backButton" class="secondary">WRÓĆ</button>
@@ -2293,7 +2295,13 @@ const VEHICLES=[
   reversePower:6.5,brakePower:17,rollingResistance:.29,airResistance:.0021,
   handbrakeGrip:1.9,handbrakeYaw:1.25,snowGrip:3.7,snowTraction:.90,
   snowBrake:.73,slipLimit:.79,halfWidth:1.24,front:-2.27,rear:2.14,
-  height:1.86,doorZ:-.48,eye:[-.48,1.49,-.30]}
+  height:1.86,doorZ:-.48,eye:[-.48,1.49,-.30]},
+ {name:'BMW E36 320i · perła',maxSpeed:150/3.6,maxReverse:25/3.6,
+  wheelBase:2.6,track:1.82,maxSteer:.49,enginePower:10.1,
+  reversePower:6.0,brakePower:16,rollingResistance:.29,airResistance:.0021,
+  handbrakeGrip:1.55,handbrakeYaw:1.32,snowGrip:2.3,snowTraction:.62,
+  snowBrake:.52,slipLimit:.95,halfWidth:1.19,front:-2.41,rear:2.40,
+  height:1.90,doorZ:-.50,eye:[-.48,1.40,-.30]}
 ];
 let PHYSICS=VEHICLES[0],selectedVehicle=0,activeVehicle=0;
 const bmwParts=carTilt.children.slice(),bmwWheels=wheels.slice();
@@ -2522,6 +2530,246 @@ for(const side of [-1,1]){
   audiWheels.push({wheel,group,radius,width});
  }
 }
+// BMW 320i E36 · Sedan 1992 — autorska geometria na podstawie zdjęć referencyjnych.
+// Materiały proceduralne, bez zdjęć, tekstur z ogłoszenia i prawdziwej rejestracji.
+const listingBody=new THREE.Group(),listingWheels=[];
+listingBody.name='E36_320i_Pearl';
+carTilt.add(listingBody);
+{
+ const standard=(color,roughness=.5,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide,...extra});
+ const paint=new THREE.MeshPhysicalMaterial({color:0xf4f5f7,metalness:.18,roughness:.27,clearcoat:1,clearcoatRoughness:.17,side:THREE.DoubleSide});
+ const trim=standard(0x171b21,.76),black=standard(0x111217,.9),seam=standard(0x6a7078,.72);
+ const whiteRim=standard(0xfafafa,.31,.2),steel=standard(0xabb1b8,.31,.72);
+ const brakeMetal=standard(0x666a70,.63,.40),tailStripe=standard(0x6a1016,.47);
+ const smoked=standard(0x47535f,.2,.3),lamp=standard(0xa6b9c9,.22,.33),red=standard(0x970c18,.27,.12,{emissive:0x350009});
+ const windowMat=new THREE.MeshPhysicalMaterial({color:0x66849a,transparent:true,opacity:.27,depthWrite:false,roughness:.15,metalness:.02,side:THREE.DoubleSide});
+ const backWindowMat=windowMat.clone();backWindowMat.opacity=.37;
+ const cloth=standard(0x181a1e,.97),clothEdge=standard(0x2a2b31,.9);
+ function mesh(geo,mat,parent=listingBody){
+  const m=new THREE.Mesh(geo,mat);m.castShadow=!mat.transparent;m.receiveShadow=true;parent.add(m);return m;
+ }
+ function box(w,h,l,x,y,z,mat=paint,parent=listingBody){
+  const m=mesh(new THREE.BoxGeometry(w,h,l),mat,parent);m.position.set(x,y,z);return m;
+ }
+ // Indeksowana powierzchnia między kolejnymi przekrojami, rzeczywiste zaokrąglenia.
+ function strip(rows,mat,parent=listingBody){
+  const pos=[],idx=[],n=rows[0].length;
+  for(const row of rows)for(const p of row)pos.push(...p);
+  for(let i=0;i<rows.length-1;i++)for(let j=0;j<n-1;j++){
+   const k=i*n+j;idx.push(k,k+1,k+n+1,k,k+n+1,k+n);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+  return mesh(geo,mat,parent);
+ }
+ function poly(points,mat,parent=listingBody){
+  const pos=points.flat(),idx=[];for(let i=1;i<points.length-1;i++)idx.push(0,i,i+1);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return mesh(g,mat,parent);
+ }
+ function beam(a,b,w,mat=seam,parent=listingBody,depth=w){
+  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+  const m=box(w,delta.length(),depth,0,0,0,mat,parent);
+  m.position.copy(start).add(end).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return m;
+ }
+ function outline(ps,w,mat=seam,parent=listingBody){
+  for(let i=1;i<ps.length;i++)beam(ps[i-1],ps[i],w,mat,parent);
+ }
+ function section(z,knots){
+  let i=0;while(i<knots.length-2&&z>knots[i+1][0])i++;
+  const a=knots[i],b=knots[i+1],t=THREE.MathUtils.clamp((z-a[0])/(b[0]-a[0]),0,1);
+  return a.slice(1).map((v,j)=>THREE.MathUtils.lerp(v,b[j+1],t));
+ }
+ // z, połowa szerokości, linia błotnika/burty, wysokość środka maski.
+ const profile=[[-2.30,.90,.96,1.00],[-2.17,1.015,1.02,1.045],[-1.85,1.04,1.065,1.095],[-1.30,1.065,1.09,1.12],[-.99,1.025,1.105,1.13],[-.68,1.01,1.09,1.115],[.65,1.015,1.105,1.13],[1.30,1.065,1.12,1.145],[1.87,1.035,1.105,1.135],[2.12,1.01,1.075,1.11],[2.23,.94,1.045,1.075]];
+ const archZ=[-1.30,1.30],archR=.485,wheelY=.43;
+ const under=z=>{
+  let low=.24;
+  for(const c of archZ){const d=z-c;if(Math.abs(d)<archR)low=Math.max(low,wheelY+Math.sqrt(archR*archR-d*d));}
+  return low;
+ };
+ const zs=[...profile.map(p=>p[0]),...archZ.flatMap(c=>Array.from({length:41},(_,i)=>c+archR*Math.cos(Math.PI*i/40))),...Array.from({length:77},(_,i)=>-2.30+4.53*i/76)].sort((a,b)=>a-b).filter((z,i,a)=>!i||z-a[i-1]>.0001);
+ for(const side of [-1,1]){
+  const sideRows=zs.map(z=>{const [w,y]=section(z,profile),lo=under(z),h=y-lo;
+   return [[side*(w-.055),lo,z],[side*(w+.006),lo+h*.23,z],[side*(w+.012),lo+h*.69,z],[side*w,y,z]];
+  });strip(sideRows,paint);
+  // Wnęka koła i ciągła, zaokrąglona krawędź nadkola.
+  strip(zs.map(z=>{const [w]=section(z,profile),y=under(z);return [[side*(w-.055),y,z],[side*(w-.145),y+.025,z]];}),trim);
+  for(const c of archZ){
+   strip(Array.from({length:33},(_,i)=>{const a=Math.PI*i/32,z=c+archR*Math.cos(a),y=wheelY+archR*Math.sin(a),[w]=section(z,profile);
+    return [[side*(w+.013),y+.018,z],[side*(w+.015),y+.048*Math.sin(a)+.045,z+Math.cos(a)*.045],[side*(w-.007),y+.085*Math.sin(a)+.063,z+Math.cos(a)*.067]];
+   }),paint);
+  }
+  // Linie dwóch drzwi i listwy w kolorze lakieru, bez brył zakrywających koła.
+  const sidePoint=(z,y,off=.019)=>[side*(section(z,profile)[0]+off),y,z];
+  for(const z of [-.90,.04,.97]){
+   let bottom=Math.max(.31,under(z)+.032);
+   outline([sidePoint(z,1.095),sidePoint(z,bottom+.045),sidePoint(z+.025,bottom)],.009,seam);
+  }
+  outline([sidePoint(-.90,.31),sidePoint(-.6,.295),sidePoint(.65,.295),sidePoint(.97,Math.max(.31,under(.97)+.03))],.012,seam);
+  strip(Array.from({length:16},(_,i)=>{const z=-.80+i*1.6/15;return [sidePoint(z,.57,.028),sidePoint(z,.62,.03),sidePoint(z,.645,.012)];}),paint);
+  for(const z of [-.17,.72]){
+   box(.026,.06,.22,side*1.034,1.005,z,trim);
+   box(.047,.036,.185,side*1.057,1.015,z,paint);
+  }
+  // M-pakiet: niski, profilowany próg między wnękami.
+  strip([-.80,-.71,-.35,.35,.71,.80].map(z=>[[side*.92,.17,z],[side*1.075,.17,z],[side*1.085,.235,z],[side*1.01,.31,z]]),paint);
+  // Wyraźne lusterka z lakierowaną obudową i niebieskawą taflą.
+  box(.21,.09,.13,side*1.045,1.20,-.94,trim);
+  const mirror=mesh(new THREE.SphereGeometry(1,16,10),paint);
+  mirror.scale.set(.195,.109,.13);mirror.position.set(side*1.20,1.22,-.92);
+  const reflective=mesh(new THREE.SphereGeometry(1,16,8),smoked);reflective.scale.set(.15,.077,.023);reflective.position.set(side*1.215,1.224,-.805);
+ }
+ // Maska i klapa bagażnika: wypukłe panele, nie pełen blok pod kabiną.
+ for(const [start,end] of [[-2.30,-.99],[1.12,2.23]]){
+  const rows=Array.from({length:25},(_,i)=>{
+   const z=start+(end-start)*i/24,[w,edge,top]=section(z,profile);
+   return [-1,-.91,-.61,0,.61,.91,1].map(f=>[f*w,edge+(top-edge)*(1-f*f),z]);
+  });strip(rows,paint);
+  for(const side of [-1,1])outline(rows.map(r=>[side*Math.abs(r[1][0]),r[1][1]+.006,r[1][2]]),.009,seam);
+ }
+ // Główna podłoga i nadkola widoczne od strony przedziału pasażerskiego.
+ box(1.63,.105,2.48,0,.34,.02,trim);box(1.54,.34,1.17,0,.66,-1.62,trim);box(1.55,.24,.89,0,.64,1.69,trim);
+ // Zwężająca się ku górze kabina sedan; szyby, słupki A/B/C, dach.
+ const roofRows=[[-.48,.70,1.805],[-.40,.75,1.855],[-.24,.77,1.875],[.30,.77,1.875],[.58,.75,1.855],[.69,.69,1.805]];
+ strip(roofRows.map(([z,w,y])=>[[-w,y-.027,z],[-w*.69,y,z],[0,y+.016,z],[w*.69,y,z],[w,y-.027,z]]),paint);
+ strip(roofRows.map(([z,w,y])=>[[-w,y-.04,z],[0,y-.045,z],[w,y-.04,z]]),cloth);
+ function pane(points,mat=windowMat){
+  poly(points,mat);outline([...points,points[0]],.033,trim);
+ }
+ pane([[-.955,1.13,-1.03],[.955,1.13,-1.03],[.69,1.789,-.48],[-.69,1.789,-.48]]);
+ pane([[-.94,1.14,1.16],[-.68,1.785,.69],[.68,1.785,.69],[.94,1.14,1.16]],backWindowMat);
+ // Jasny pas nad przednią szybą, jak na fotografii.
+ poly([[-.71,1.76,-.507],[.71,1.76,-.507],[.69,1.80,-.48],[-.69,1.80,-.48]],paint);
+ for(const side of [-1,1]){
+  const P=(x,y,z)=>[x*side,y,z];
+  const front=[P(.972,1.12,-.98),P(.985,1.12,-.015),P(.756,1.81,-.015),P(.72,1.787,-.43)];
+  const rear=[P(.985,1.12,.045),P(.96,1.13,.97),P(.77,1.70,.70),P(.756,1.81,.55),P(.756,1.81,.045)];
+  pane(front);pane(rear,backWindowMat);
+  poly([P(.965,1.115,-1.08),P(.973,1.12,-.95),P(.72,1.79,-.425),P(.68,1.80,-.50)],paint);
+  poly([P(.984,1.12,-.018),P(.984,1.12,.05),P(.757,1.82,.05),P(.757,1.82,-.018)],paint);
+  poly([P(.96,1.13,.94),P(.983,1.115,1.28),P(.69,1.80,.69),P(.75,1.81,.55),P(.78,1.69,.70)],paint);
+  // Sztywna rama pod szybami i wewnętrzny boczek.
+  strip([[-1.02,1.105],[-.50,1.09],[.04,1.09],[.72,1.10],[1.13,1.115]].map(([z,y])=>[P(.98,y,z),P(1.025,y-.07,z),P(.91,y-.13,z)]),paint);
+  box(.085,.35,1.98,side*.935,.89,-.035,clothEdge);
+ }
+ // Przód M-pakietu. Używamy wyciętego wlotu i osobnych lamp, zamiast nakładać pełne pudło.
+ function face(z,pts,mat){return poly(pts.map(([x,y])=>[x,y,z]),mat);}
+ function bevelFace(z,pts,mat,depth=.04,bev=.016){
+  const shape=new THREE.Shape();pts.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();
+  const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:2,steps:1});
+  const m=mesh(g,mat);m.position.z=z;return m;
+ }
+ bevelFace(-2.31,[[-.89,.51],[.89,.51],[.98,.61],[.91,1.01],[-.91,1.01],[-.98,.61]],paint,.07,.018);
+ bevelFace(-2.33,[[-.94,.37],[.94,.37],[1.02,.52],[.98,.60],[-.98,.60],[-1.02,.52]],paint,.08,.019);
+ bevelFace(-2.35,[[-1.0,.22],[1.0,.22],[.99,.29],[-.99,.29]],paint,.12,.02);
+ bevelFace(-2.351,[[-.64,.29],[.64,.29],[.68,.46],[-.68,.46]],black,.022,.018);
+ for(const s of [-1,1]){
+  box(.19,.13,.025,s*.82,.385,-2.36,trim);box(.10,.09,.028,s*.86,.385,-2.378,lamp);
+  const pts=[[.25,.78],[.83,.78],[.90,.83],[.85,.985],[.25,.985]].map(([x,y])=>[s*x,y]);
+  bevelFace(-2.352,pts,smoked,.02,.012);
+  for(const k of [.43,.69]){
+   const l=mesh(new THREE.CylinderGeometry(.076,.076,.026,20).rotateX(Math.PI/2),lamp);l.position.set(s*k,.879,-2.375);
+  }
+  bevelFace(-2.356,[[s*.852,.79],[s*.96,.80],[s*.95,.93],[s*.85,.97]],lamp,.025,.01);
+  const kidney=[[.035,.76],[.195,.76],[.219,.79],[.219,.97],[.042,.985]].map(([x,y])=>[s*x,y]);
+  bevelFace(-2.36,kidney,steel,.022,.016);
+  bevelFace(-2.385,[[.06,.784],[.172,.784],[.19,.96],[.06,.96]].map(([x,y])=>[s*x,y]),black,.015,.006);
+  for(let i=0;i<4;i++)box(.008,.142,.009,s*(.067+i*.036),.872,-2.397,trim);
+ }
+ // Tył: ciemnoczerwone lampy, wnęka na wymyśloną tablicę, dyfuzor i podwójny wydech.
+ bevelFace(2.17,[[-.94,.51],[.94,.51],[.98,.68],[.93,1.048],[-.93,1.048],[-.98,.68]],paint,.07,.021);
+ bevelFace(2.21,[[-.96,.29],[.96,.29],[1.01,.53],[.97,.61],[-.97,.61],[-1.01,.53]],paint,.065,.025);
+ bevelFace(2.27,[[-.65,.24],[.65,.24],[.76,.36],[-.76,.36]],trim,.03,.015);
+ for(const s of [-1,1]){
+  bevelFace(2.265,[[s*.49,.67],[s*.96,.67],[s*.94,.96],[s*.55,.96]],red,.021,.015);
+  for(let i=0;i<5;i++)box(.40,.009,.009,s*.725,.70+i*.048,2.305,tailStripe);
+ }
+ box(.58,.186,.035,0,.81,2.275,trim);
+ const plateCanvas=document.createElement('canvas');plateCanvas.width=256;plateCanvas.height=78;
+ const pctx=plateCanvas.getContext('2d');pctx.fillStyle='#eee';pctx.fillRect(0,0,256,78);pctx.fillStyle='#183f91';pctx.fillRect(0,0,23,78);pctx.fillStyle='#1d2228';pctx.textAlign='center';pctx.textBaseline='middle';pctx.font='bold 44px Arial';pctx.fillText('REALLY',139,40);
+ const plateTex=new THREE.CanvasTexture(plateCanvas);plateTex.colorSpace=THREE.SRGBColorSpace;
+ const plate=mesh(new THREE.PlaneGeometry(.51,.155),new THREE.MeshBasicMaterial({map:plateTex}));plate.position.set(0,.81,2.298);
+ for(const x of [-.61,-.47]){
+  const exhaust=mesh(new THREE.CylinderGeometry(.059,.065,.19,20,1,true).rotateX(Math.PI/2),steel);exhaust.position.set(x,.245,2.29);
+  const inside=mesh(new THREE.CircleGeometry(.049,20),black);inside.position.set(x,.245,2.383);
+ }
+ // Kabina: kubełki, tylna kanapa, deska, liczniki, drążek, tunel środkowy.
+ for(const x of [-.48,.48]){
+  box(.62,.15,.65,x,.57,-.35,cloth);
+  const back=box(.60,.71,.17,x,.96,-.065,cloth);back.rotation.x=-.14;
+  box(.42,.24,.15,x,1.40,-.016,clothEdge);
+  for(const s of [-1,1]){
+   const b=box(.118,.58,.23,x+s*.255,.95,-.10,clothEdge);b.rotation.x=-.14;
+   box(.105,.18,.57,x+s*.25,.64,-.37,clothEdge);
+  }
+  box(.15,.065,.025,x,1.35,-.10,trim);
+ }
+ box(1.58,.17,.60,0,.55,.49,cloth);const rearBack=box(1.55,.60,.17,0,.88,.79,cloth);rearBack.rotation.x=-.18;
+ for(const x of [-.48,0,.48])box(.33,.19,.16,x,1.29,.83,clothEdge);
+ box(1.76,.20,.43,0,1.035,-1.03,trim);
+ box(1.70,.075,.36,0,1.165,-1.04,clothEdge);
+ box(.42,.225,.21,-.48,1.16,-.94,black);
+ for(const x of [-.58,-.38]){
+  const gauge=mesh(new THREE.CircleGeometry(.086,32),steel);gauge.position.set(x,1.165,-.825);
+  const dial=mesh(new THREE.CircleGeometry(.079,32),black);dial.position.set(x,1.165,-.82);
+  for(let i=0;i<9;i++){
+   const a=-.8*Math.PI+1.6*Math.PI*i/8;
+   beam([x+Math.sin(a)*.065,1.165+Math.cos(a)*.065,-.814],[x+Math.sin(a)*.071,1.165+Math.cos(a)*.071,-.814],.008,whiteRim,listingBody,.005);
+  }
+  beam([x,1.165,-.811],[x-.048,1.185,-.811],.008,red,listingBody,.006);
+ }
+ box(.32,.33,.32,0,.85,-.85,trim);
+ for(let i=0;i<5;i++)box(.26,.018,.009,0,1.02-i*.026,-.668,clothEdge);
+ box(.24,.065,.025,0,.85,-.668,black);
+ box(.31,.28,1.15,0,.56,-.02,trim);
+ const shaft=mesh(new THREE.CylinderGeometry(.028,.04,.19,12),steel);shaft.position.set(0,.79,-.45);
+ const knob=mesh(new THREE.SphereGeometry(.055,12,8),black);knob.position.set(0,.895,-.45);
+ const hb=box(.07,.08,.34,.15,.76,.08,black);hb.rotation.x=-.22;
+ // Scalenie statycznych części według materiału: mniej wywołań rysowania.
+ function batchStatic(parent){
+  const groups=new Map();
+  for(const child of parent.children){
+   if(!child.isMesh||child.material.transparent||child.material.map)continue;
+   if(!groups.has(child.material))groups.set(child.material,[]);
+   groups.get(child.material).push(child);
+  }
+  for(const [mat,parts] of groups){
+   if(parts.length<2)continue;
+   const positions=[],normals=[];
+   for(const part of parts){
+    part.updateMatrix();
+    const g=(part.geometry.index?part.geometry.toNonIndexed():part.geometry.clone()).applyMatrix4(part.matrix);
+    const p=g.attributes.position.array,n=g.attributes.normal.array;
+    for(let i=0;i<p.length;i++){positions.push(p[i]);normals.push(n[i]);}
+    g.dispose();parent.remove(part);
+   }
+   const g=new THREE.BufferGeometry();
+   g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+   g.computeBoundingSphere();mesh(g,mat,parent);
+  }
+ }
+ batchStatic(listingBody);
+ // Opony niskoprofilowe z pustymi felgami, 10 zakrzywionych białych ramion.
+ const radius=.43,width=.30;
+ const lathe=(p)=>new THREE.LatheGeometry(p.map(([r,y])=>new THREE.Vector2(r,y)),40).rotateZ(-Math.PI/2);
+ const tireGeo=lathe([[.346,-.145],[.38,-.15],[.415,-.133],[.43,-.105],[.43,.105],[.415,.133],[.38,.15],[.346,.145],[.346,-.145]]);
+ const rimGeo=lathe([[.315,-.142],[.342,-.142],[.352,-.15],[.359,-.15],[.359,.15],[.345,.15],[.337,.128],[.315,.128],[.315,-.142]]);
+ for(const side of [-1,1])for(const front of [true,false]){
+  const group=new THREE.Group();group.position.set(side*.91,radius,front?-1.30:1.30);car.add(group);
+  const wheel=new THREE.Group();group.add(wheel);
+  mesh(tireGeo,black,wheel);mesh(rimGeo,whiteRim,wheel);
+  const disc=mesh(new THREE.CylinderGeometry(.245,.245,.023,28).rotateZ(Math.PI/2),brakeMetal,wheel);disc.position.x=side*.035;
+  const hub=mesh(new THREE.CylinderGeometry(.091,.091,.053,24).rotateZ(Math.PI/2),whiteRim,wheel);hub.position.x=side*.076;
+  // Ramię ma dwa wąskie brzegi i głębię — można patrzeć przez felgę.
+  for(let i=0;i<10;i++){
+   const ang=i*Math.PI/5,pp=(r,a,x)=>[side*x,Math.cos(a+ang)*r,Math.sin(a+ang)*r];
+   strip([[[.076,-.19,.098],[.076,.19,.098]],[[.19,-.12,.128],[.19,.035,.128]],[[.333,-.035,.146],[.333,.045,.146]]].map(row=>row.map(([r,a,x])=>pp(r,a,x))),whiteRim,wheel);
+  }
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5,bolt=mesh(new THREE.CylinderGeometry(.013,.013,.012,8).rotateZ(Math.PI/2),steel,wheel);bolt.position.set(side*.11,.059*Math.cos(a),.059*Math.sin(a));}
+  batchStatic(wheel);listingWheels.push({wheel,group,radius,width});
+ }
+}
+
 let hoodOpen=false;
 function toggleHood(){
  if(activeVehicle!==2){
@@ -2543,7 +2791,7 @@ function selectVehicle(index){
  selectedVehicle=index;
  document.querySelectorAll('.vehicleChoice').forEach(b=>b.classList.toggle('selected',Number(b.dataset.vehicle)===index));
  document.querySelectorAll('.vehicleDescription').forEach(el=>{
-  el.textContent=['BMW E36 · 150 km/h','Ciągnik · 45 km/h · lepsza przyczepność na śniegu','Ursus C-330 · 25 km/h · otwierana maska','Audi Quattro · 170 km/h · napęd 4x4 (model uproszczony)'][index];
+  el.textContent=['BMW E36 · 150 km/h','Ciągnik · 45 km/h · lepsza przyczepność na śniegu','Ursus C-330 · 25 km/h · otwierana maska','Audi Quattro · 170 km/h · napęd 4x4 (model uproszczony)','BMW E36 320i · 1992 · 2.0 R6 · perłowa biel · 150 KM · RWD'][index];
  });
 }
 document.querySelectorAll('.vehicleChoice').forEach(b=>b.addEventListener('click',()=>selectVehicle(Number(b.dataset.vehicle))));
@@ -2557,18 +2805,20 @@ function activateVehicle(index){
  tractorBody.visible=index===1;
  c330Body.visible=index===2;
  audiBody.visible=index===3;
+ listingBody.visible=index===4;
  for(const item of bmwWheels)item.group.visible=index===0;
  for(const item of tractorWheels)item.group.visible=index===1;
  for(const item of c330Wheels)item.group.visible=index===2;
  for(const item of audiWheels)item.group.visible=index===3;
- const active=[bmwWheels,tractorWheels,c330Wheels,audiWheels][index];
+ for(const item of listingWheels)item.group.visible=index===4;
+ const active=[bmwWheels,tractorWheels,c330Wheels,audiWheels,listingWheels][index];
  wheels.splice(0,wheels.length,...active);
  frontWheels.splice(0,frontWheels.length,...active.filter(i=>i.group.position.z<0).map(i=>i.group));
- const holder=[cabin,tractorBody,c330Body,audiBody][index];
+ const holder=[cabin,tractorBody,c330Body,audiBody,listingBody][index];
  holder.add(driver);holder.add(steeringAssembly);
- const passengerCar=index===0||index===3;
- driver.position.set(passengerCar?0:.48,passengerCar?0:index===1?1:.58,passengerCar?0:index===1?.92:.93);
- steeringAssembly.position.set(passengerCar?-.48:0,passengerCar?1.20:index===1?2.20:1.78,passengerCar?-.94:index===1?-.02:-.03);
+ const passengerCar=[0,3,4].includes(index);
+ driver.position.set(passengerCar?0:.48,index===4?-.09:passengerCar?0:index===1?1:.58,passengerCar?0:index===1?.92:.93);
+ steeringAssembly.position.set(passengerCar?-.48:0,index===4?1.11:passengerCar?1.20:index===1?2.20:1.78,passengerCar?-.94:index===1?-.02:-.03);
  document.getElementById("hoodHud").hidden=index!==2;
  document.getElementById('vehicleName').textContent=PHYSICS.name;
  previousTirePoints=[];
@@ -3135,7 +3385,8 @@ const REAL_VEHICLE=[
  {mass:1370,frontWeight:.52,cgHeight:.54,inertiaRadius:1.27,driveFront:0,torque:210,ratios:[3.74,2.16,1.45,1.10,.83],final:3.64,radius:.32,idle:800,redline:6500,up:6000,down:2300,accelCap:6.4,drag:.45,rolling:.014,snowMu:.29,dryMu:1.04,pitchFlex:.053,rollFlex:.075},
  {mass:4300,frontWeight:.43,cgHeight:1.13,inertiaRadius:1.46,driveFront:.35,torque:330,ratios:[5.2,3.4,2.25,1.5,1.10,.86],final:13,radius:.74,idle:740,redline:2350,up:2160,down:1100,accelCap:3.25,drag:2.5,rolling:.026,snowMu:.36,dryMu:.85,pitchFlex:.036,rollFlex:.092},
  {mass:1920,frontWeight:.36,cgHeight:.90,inertiaRadius:1.22,driveFront:0,torque:108,ratios:[5.1,3.2,2.1,1.42,1.00],final:17,radius:.66,idle:650,redline:2350,up:2150,down:1050,accelCap:2.5,drag:1.65,rolling:.029,snowMu:.35,dryMu:.84,pitchFlex:.032,rollFlex:.085},
- {mass:1500,frontWeight:.55,cgHeight:.56,inertiaRadius:1.29,driveFront:.45,torque:265,ratios:[3.58,2.15,1.46,1.09,.84],final:3.90,radius:.33,idle:800,redline:6500,up:6100,down:2350,accelCap:7.0,drag:.48,rolling:.014,snowMu:.31,dryMu:1.06,pitchFlex:.046,rollFlex:.064}
+ {mass:1500,frontWeight:.55,cgHeight:.56,inertiaRadius:1.29,driveFront:.45,torque:265,ratios:[3.58,2.15,1.46,1.09,.84],final:3.90,radius:.33,idle:800,redline:6500,up:6100,down:2350,accelCap:7.0,drag:.48,rolling:.014,snowMu:.31,dryMu:1.06,pitchFlex:.046,rollFlex:.064},
+ {mass:1350,frontWeight:.52,cgHeight:.48,inertiaRadius:1.28,driveFront:0,torque:190,ratios:[4.23,2.52,1.66,1.22,1.0],final:3.45,radius:.31,idle:800,redline:6500,up:6100,down:2300,accelCap:5.7,drag:.43,rolling:.014,snowMu:.29,dryMu:1.04,pitchFlex:.038,rollFlex:.055}
 ];
 const REAL_G=9.81;
 const realClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -4351,7 +4602,7 @@ addEventListener('resize',()=>{
 
 // URUCHOMIENIE
 
-// MULTIPLAYER — niezależne aktualizacje WebSocket 20 Hz, bufor interpolacji V8.
+// MULTIPLAYER V14 — WebSocket 25 Hz, adaptacyjna interpolacja i wznawianie sesji.
 let mp=null,mpConnecting=false,mpRide=null,mpRequestedRide=null;
 let mpRideSeat=null,mpRequestedSeat=null;
 let mpNext=0,mpLastRidePosition=null;
@@ -4361,23 +4612,31 @@ const mpMessage=document.getElementById('mpMessage');
 let localPassengers=[];
 function mpAngle(a,b,t){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
 let attempt=0,socket=null,opening=null,seq=0;
-const pending=new Map(), PROTOCOL=9;
+const pending=new Map(), PROTOCOL=14, NET_TICK=40, RECONNECT_WINDOW=45000;
+let mpRecovery=null,mpRecoverAfter=0,mpRecoverTries=0,mpRecoverBusy=false;
 let mpSendSeq=0,mpResetRevision=0,mpRideRevision=0,mpLastTick=-1,mpLastSnapshot=0;
-let mpClock=null,mpClockSamples=[],mpDelay=110,mpRenderTime=null,mpRtt=null,mpJitter=0,mpPrevOffset=null;
-function resetNetTiming(){
- mpSendSeq=0;mpRideRevision=0;mpRideSeat=null;mpRequestedSeat=null;mpLastTick=-1;mpLastSnapshot=performance.now();
- mpClock=null;mpClockSamples=[];mpDelay=110;mpRenderTime=null;mpRtt=null;mpJitter=0;mpPrevOffset=null;
+let mpClock=null,mpClockSamples=[],mpDelay=90,mpRenderTime=null,mpRtt=null,mpJitter=0,mpPrevOffset=null;
+function resetNetTiming(resume=false){
+ if(!resume){mpSendSeq=0;mpRideRevision=0;}mpRideSeat=null;mpRequestedSeat=null;mpLastTick=-1;mpLastSnapshot=performance.now();
+ mpClock=null;mpClockSamples=[];mpDelay=90;mpRenderTime=null;mpRtt=null;mpJitter=0;mpPrevOffset=null;
 }
-function netClose(){
+function netClose(voluntary=false){
  const old=socket;socket=null;opening=null;
- if(old)try{old.close();}catch{}
+ if(old)try{
+  if(voluntary&&old.readyState===WebSocket.OPEN)old.send(JSON.stringify({protocol:PROTOCOL,action:'leave',req:++seq}));
+  old.close();
+ }catch{}
  for(const v of pending.values()){clearTimeout(v.timer);v.reject(Error('Połączenie zamknięte'));}
  pending.clear();
 }
-function cancelAttempt(){
- attempt++;netClose();mpConnecting=false;playButton.disabled=false;mpMessage.textContent='Anulowano.';
+function setConnecting(value){
+ mpConnecting=value;playButton.disabled=value;
+ for(const id of ['mpCreate','mpJoin','mpRefresh'])document.getElementById(id).disabled=value;
 }
-function beginAttempt(){cancelAttempt();mpConnecting=true;playButton.disabled=true;return {id:attempt};}
+function cancelAttempt(){
+ attempt++;netClose(true);setConnecting(false);mpMessage.textContent='Anulowano.';
+}
+function beginAttempt(){cancelAttempt();setConnecting(true);return {id:attempt};}
 function openSocket(){
  if(socket?.readyState===WebSocket.OPEN)return Promise.resolve(socket);
  if(opening)return opening;
@@ -4387,7 +4646,8 @@ function openSocket(){
  opening=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{if(socket===ws){socket=null;opening=null;}ws.close();reject(Error('Serwer nie odpowiada'));},10000);
   ws.onopen=()=>{clearTimeout(timer);if(socket!==ws){ws.close();reject(Error('Anulowano'));return;}opening=null;resolve(ws);};
-  ws.onerror=()=>{clearTimeout(timer);if(socket===ws){socket=null;opening=null;}try{ws.close();}catch{}reject(Error('Brak połączenia z serwerem'));};
+  ws.onerror=()=>{clearTimeout(timer);reject(Error('Brak połączenia z serwerem'));try{ws.close();}catch{}};
+
   ws.onclose=()=>{
    clearTimeout(timer);reject(Error('Połączenie zamknięte'));
    if(socket!==ws)return;
@@ -4406,7 +4666,7 @@ function openSocket(){
  return opening;
 }
 async function mpRequest(action,data={}){
- if(action==='leave'){netClose();return {};}
+ if(action==='leave'){netClose(true);return {};}
  const ws=await openSocket();
  if(ws!==socket||ws.readyState!==WebSocket.OPEN)throw Error('Anulowano');
  const req=++seq;
@@ -4428,11 +4688,12 @@ function mpClockUpdate(serverTime,arrival){
  while(mpClockSamples.length>1&&arrival-mpClockSamples[0].arrival>8000)mpClockSamples.shift();
  const low=Math.min(...mpClockSamples.map(s=>s.offset));
  mpClock=mpClock===null?low:mpClock+Math.max(-8,Math.min(8,(low-mpClock)*.15));
- const desired=Math.max(110,Math.min(230,110+mpJitter*3));
+ const desired=Math.max(90,Math.min(230,90+mpJitter*3));
  mpDelay+=(desired-mpDelay)*.12;
 }
 function mpSample(history,time){
  const end=history[history.length-1];
+ if(!end)return null;
  if(history.length<2||time<=history[0].t)return history[0];
  while(history.length>2&&history[1].t<=time)history.shift();
  const a=history[0],b=history[1],span=b.t-a.t;
@@ -4440,17 +4701,17 @@ function mpSample(history,time){
  const extrap=time>b.t;
  // Krótka predykcja tylko ciągłego ruchu, nigdy teleportacji.
  if(extrap&&(span>250||a.reset!==b.reset||a.vehicle!==b.vehicle||a.inCar!==b.inCar||a.ride!==b.ride))return b;
- const u=Math.max(0,Math.min(1+120/span,(time-a.t)/span));
+ const u=Math.max(0,Math.min(1+100/span,(time-a.t)/span));
  const blend=(x,y,k)=>x+(y-x)*k;
  const angle=(x,y,k)=>mpAngle(x,y,k);
  const k=Math.min(1,u);
  const car=b.car.map((v,i)=>i===3?angle(a.car[i],v,u):i<3?blend(a.car[i],v,u):blend(a.car[i],v,k));
  const person=b.person.map((v,i)=>i===3?angle(a.person[i],v,u):blend(a.person[i],v,u));
  if(extrap){
-  const maxMove=(Math.min(120,time-b.t)/1000)*65+.1;
+  const maxMove=(Math.min(100,time-b.t)/1000)*65+.1;
   const d=Math.hypot(car[0]-b.car[0],car[1]-b.car[1],car[2]-b.car[2]);
   if(d>maxMove)for(let i=0;i<3;i++)car[i]=b.car[i]+(car[i]-b.car[i])*maxMove/d;
-  const maxWalk=(Math.min(120,time-b.t)/1000)*12+.1;
+  const maxWalk=(Math.min(100,time-b.t)/1000)*12+.1;
   const pd=Math.hypot(person[0]-b.person[0],person[1]-b.person[1],person[2]-b.person[2]);
   if(pd>maxWalk)for(let i=0;i<3;i++)person[i]=b.person[i]+(person[i]-b.person[i])*maxWalk/pd;
  }
@@ -4471,7 +4732,8 @@ function mpClone(source){
 // 0 – przód po prawej; 1 – tył po lewej; 2 – tył po prawej.
 const MP_SEAT_NAMES=['Przód – prawy','Tył – lewy','Tył – prawy'];
 function mpSeatPose(seat,vehicle){
- if(seat===0)return [.96,0,0];
+ if(seat===0)return [.96,vehicle===4?-.09:0,0];
+ if(vehicle===4)return [seat===1?0:.96,-.13,.91];
  return [seat===1?0:.96,-.08,vehicle===3?.99:.86];
 }
 function mpSeatEye(seat,vehicle){
@@ -4518,15 +4780,15 @@ function mpRemove(p){
  for(const mat of [...p.a.materials,...p.b.materials,...p.seats.flatMap(seat=>seat.materials)])mat.dispose();
 }
 function mpApplyModel(p,s){
- const m=p.a.map,model=[cabin,tractorBody,c330Body,audiBody][s.vehicle];
+ const m=p.a.map,model=[cabin,tractorBody,c330Body,audiBody,listingBody][s.vehicle];
  for(const part of bmwParts)m.get(part).visible=s.vehicle===0;
- [tractorBody,c330Body,audiBody].forEach((part,i)=>m.get(part).visible=s.vehicle===i+1);
- [bmwWheels,tractorWheels,c330Wheels,audiWheels].forEach((arr,i)=>arr.forEach(w=>m.get(w.group).visible=s.vehicle===i));
+ [tractorBody,c330Body,audiBody,listingBody].forEach((part,i)=>m.get(part).visible=s.vehicle===i+1);
+ [bmwWheels,tractorWheels,c330Wheels,audiWheels,listingWheels].forEach((arr,i)=>arr.forEach(w=>m.get(w.group).visible=s.vehicle===i));
  const drv=m.get(driver),steer=m.get(steeringAssembly);
  m.get(model).add(drv,steer,...p.seats.map(seat=>seat.copy));
- const pc=s.vehicle===0||s.vehicle===3;
- drv.position.set(pc?0:.48,pc?0:s.vehicle===1?1:.58,pc?0:s.vehicle===1?.92:.93);
- steer.position.set(pc?-.48:0,pc?1.20:s.vehicle===1?2.20:1.78,pc?-.94:s.vehicle===1?-.02:-.03);
+ const pc=[0,3,4].includes(s.vehicle);
+ drv.position.set(pc?0:.48,s.vehicle===4?-.09:pc?0:s.vehicle===1?1:.58,pc?0:s.vehicle===1?.92:.93);
+ steer.position.set(pc?-.48:0,s.vehicle===4?1.11:pc?1.20:s.vehicle===1?2.20:1.78,pc?-.94:s.vehicle===1?-.02:-.03);
  drv.visible=s.inCar;m.get(head).visible=true;m.get(hair).visible=true;
  m.get(hands).visible=s.inCar;steer.visible=true;
  p.b.map.get(playerHead).visible=true;p.b.map.get(playerHair).visible=true;
@@ -4556,11 +4818,11 @@ function mpUpdatePeers(list){
   p.s=s;
  }
  if(!localPassengers.length)localPassengers=[0,1,2].map(mpPassengerAvatar);
- const holder=[cabin,tractorBody,c330Body,audiBody][activeVehicle];
+ const holder=[cabin,tractorBody,c330Body,audiBody,listingBody][activeVehicle];
  for(let i=0;i<3;i++){
   const avatar=localPassengers[i],occupant=list.find(s=>s.ride===mp.id&&s.rideSeat===i);
   if(avatar.copy.parent!==holder)holder.add(avatar.copy);
-  mpShowSeat(avatar,i,activeVehicle,occupant?.skin??0,!!occupant&&inCar&&[0,3].includes(activeVehicle));
+  mpShowSeat(avatar,i,activeVehicle,occupant?.skin??0,!!occupant&&inCar&&[0,3,4].includes(activeVehicle));
  }
  mpHud.hidden=false;
 }
@@ -4595,14 +4857,14 @@ function mpExitRide(){
  status.textContent='Wysiadłeś z miejsca pasażera.';
 }
 function mpTryRide(){
- if(!mp||inCar)return false;
+ if(!mp||inCar||mpRecovery)return false;
  if(mpRide){const peer=mpPeers.get(mpRide);if(peer&&Math.abs(peer.s.speed)>1.5){status.textContent='Poczekaj, aż samochód się zatrzyma.';return true;}mpExitRide();return true;}
  if(mpRequestedRide){mpRequestedRide=null;mpRequestedSeat=null;mpRideRevision++;mpNext=0;status.textContent='Anulowano wsiadanie.';return true;}
  const occupied=new Set();
  for(const p of mpPeers.values())if(p.s.ride&&Number.isInteger(p.s.rideSeat))occupied.add(p.s.ride+':'+p.s.rideSeat);
  let best=null,near=false,moving=false;
  for(const [id,p] of mpPeers){
-  if(!p.s.inCar||![0,3].includes(p.s.vehicle))continue;
+  if(!p.s.inCar||![0,3,4].includes(p.s.vehicle))continue;
   const rel=player.position.clone().sub(p.root.position).applyAxisAngle(new THREE.Vector3(0,1,0),-p.root.rotation.y);
   for(let seat=0;seat<3;seat++){
    if(!mpSeatNear(seat,rel.x,rel.z,rel.y))continue;
@@ -4619,13 +4881,14 @@ function mpTryRide(){
  return false;
 }
 async function mpConnect(action){
- if(gameStarted)return;
+ if(gameStarted||mpConnecting)return;
+ if(action==='join'&&!/^[0-9A-F]{6}$/i.test(document.getElementById('mpCode').value.trim())){mpMessage.textContent='Wpisz poprawny, 6-znakowy kod pokoju.';return;}
  const a=beginAttempt();
  mpMessage.textContent='Łączenie…';
  try{
   const data=await mpRequest(action,{map:chosenStartMap,code:document.getElementById('mpCode').value.trim().toUpperCase()});if(a.id!==attempt)return;
-  if(data.protocol!==PROTOCOL)throw Error('Zaktualizuj również server.js do V9.');
-  resetNetTiming();
+  if(data.protocol!==PROTOCOL)throw Error('Kod gry i server.js muszą być w wersji V14.');
+  resetNetTiming();mpRecovery=null;mpRecoverTries=0;mpRecoverBusy=false;
   mp=data;mpNext=0;chosenStartMap=data.map;
   startGame();
   if(!gameStarted){mpLeave();throw new Error('Nie udało się uruchomić mapy.');}
@@ -4633,12 +4896,12 @@ async function mpConnect(action){
   mpHud.hidden=false;mpHud.textContent='POKÓJ '+data.code+' · Gracze: 1/'+(data.limit||8);
   status.textContent='Pokój '+data.code+' — podaj kod znajomemu.';
   mpSync();
- }catch(e){if(a.id!==attempt)return;netClose();mpMessage.textContent=e.name==='AbortError'?'Serwer nie odpowiada.':e.message;}
- finally{if(a.id===attempt){mpConnecting=false;playButton.disabled=false;}}
+ }catch(e){if(a.id!==attempt)return;netClose(true);mpMessage.textContent=e.name==='AbortError'?'Serwer nie odpowiada.':e.message;}
+ finally{if(a.id===attempt)setConnecting(false);}
 }
 function mpLeave(){
  if(!mp)return;
- const prev=mp;mp=null;rallyPostPending.clear();
+ const prev=mp;mp=null;mpRecovery=null;mpRecoverBusy=false;mpRecoverTries=0;attempt++;setConnecting(false);rallyPostPending.clear();
  if(mpRide)mpExitRide();
  mpRequestedRide=null;mpRide=null;mpRequestedSeat=null;mpRideSeat=null;
  for(const p of mpPeers.values())mpRemove(p);mpPeers.clear();
@@ -4647,7 +4910,7 @@ function mpLeave(){
  mpRequest('leave',{code:prev.code,token:prev.token}).catch(()=>{});
 }
 function mpOnSnapshot(data){
- if(!mp||!gameStarted||data.code!==mp.code||data.tick<=mpLastTick||!Array.isArray(data.players))return;
+ if(!mp||mpRecovery||!gameStarted||data.code!==mp.code||!Number.isFinite(data.serverTime)||data.tick<=mpLastTick||!Array.isArray(data.players))return;
  const now=performance.now();
  if(now-mpLastSnapshot>1500){
   mpClock=null;mpClockSamples=[];mpPrevOffset=null;mpRenderTime=null;
@@ -4677,37 +4940,84 @@ function mpOnSnapshot(data){
  mpHud.textContent='POKÓJ '+mp.code+' · Gracze: '+data.count+'/'+(mp.limit||8)+
   (mpRtt===null?'':' · Opóźnienie: '+Math.round(mpRtt)+' ms')+(mpRide?' · '+MP_SEAT_NAMES[mpRideSeat]:'');
 }
+// Sesja zostaje po utracie Wi-Fi; serwer rezerwuje slot i kod przez 45 s.
+// Nie restartujemy mapy, nie zmieniamy auta i nie powielamy gracza.
+function mpBeginRecovery(now){
+ if(mpRecovery)return;
+ if(mpRide)mpExitRide();
+ mpRequestedRide=null;mpRequestedSeat=null;mpRideRevision++;
+ for(const p of mpPeers.values())mpRemove(p);mpPeers.clear();
+ for(const passenger of localPassengers)passenger.copy.visible=false;
+ mpRecovery={session:mp,deadline:now+RECONNECT_WINDOW};
+ mpRecoverAfter=now;mpRecoverTries=0;mpRecoverBusy=false;
+ netClose();
+ status.textContent='Utracono połączenie — próbuję wrócić do pokoju.';
+}
+async function mpReconnect(){
+ const recovery=mpRecovery;
+ if(!recovery||mpRecoverBusy||!mp)return;
+ mpRecoverBusy=true;mpRecoverTries++;
+ const prev=recovery.session;
+ try{
+  const data=await mpRequest('resume',{code:prev.code,token:prev.token});
+  if(mpRecovery!==recovery||mp!==prev)return;
+  if(data.protocol!==PROTOCOL||data.id!==prev.id||data.code!==prev.code)throw Error('Sesja wygasła.');
+  mpSendSeq=Math.max(mpSendSeq,data.lastSeq??-1);
+  mpRideRevision=Math.max(mpRideRevision,data.rideRev??-1)+1;
+  resetNetTiming(true);mpRecovery=null;
+  mpNext=0;mpRecoverBusy=false;
+  delete mp.lastEcho;
+  status.textContent='Połączono ponownie z pokojem '+mp.code+'.';
+  mpHud.textContent='POKÓJ '+mp.code+' · POŁĄCZONO';
+  mpSync();
+ }catch(e){
+  if(mpRecovery!==recovery||mp!==prev)return;
+  netClose();
+  if(/Sesja wygasła|Nieaktualna wersja/i.test(e.message)){
+   mpLeave();status.textContent='Pokój wygasł lub serwer został zrestartowany. Możesz jechać offline albo wrócić do menu.';return;
+  }
+  mpRecoverAfter=performance.now()+Math.min(5000,600*Math.pow(1.7,mpRecoverTries-1));
+  mpRecoverBusy=false;
+ }
+}
 function mpSync(){
  if(!mp||!gameStarted)return;
  const now=performance.now();
- if(now>=mpNext){
-  mpNext=mpNext>0&&now-mpNext<100?mpNext+50:now+50;
-  if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<16000){
-   try{socket.send(JSON.stringify({protocol:PROTOCOL,action:'state',seq:++mpSendSeq,sentAt:now,state:mpState()}));}catch{}
+ if(mpRecovery){
+  if(now>=mpRecovery.deadline){
+   mpLeave();status.textContent='Nie udało się odzyskać połączenia. Możesz jechać offline albo wrócić do menu.';return;
   }
+  mpHud.textContent='POKÓJ '+mp.code+' · PONOWNE ŁĄCZENIE ('+Math.ceil((mpRecovery.deadline-now)/1000)+' s)';
+  if(!mpRecoverBusy&&now>=mpRecoverAfter)mpReconnect();
+  return;
  }
  const age=now-mpLastSnapshot;
- if(!socket||socket.readyState>=WebSocket.CLOSING||age>12000){
-  mpLeave();status.textContent='Utracono połączenie. Wróć do menu, aby ponownie dołączyć.';
- }else if(age>1000){
-  mpHud.textContent='POKÓJ '+mp.code+' · Oczekiwanie na dane…';
+ if(!socket||socket.readyState>=WebSocket.CLOSING||age>6000){
+  mpBeginRecovery(now);return;
  }
+ if(now>=mpNext){
+  mpNext=mpNext>0&&now-mpNext<NET_TICK*2?mpNext+NET_TICK:now+NET_TICK;
+  if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<16000){
+   try{socket.send(JSON.stringify({protocol:PROTOCOL,action:'state',seq:++mpSendSeq,sentAt:now,state:mpState()}));}catch{mpBeginRecovery(now);}
+  }
+ }
+ if(age>1000)mpHud.textContent='POKÓJ '+mp.code+' · Oczekiwanie na dane…';
 }
 function mpAnimate(dt){
- if(!mp)return;
+ if(!mp||mpRecovery)return;
  const estimated=mpClock===null?0:performance.now()-mpClock-mpDelay;
  if(mpClock!==null)mpRenderTime=mpRenderTime===null?estimated:Math.max(mpRenderTime,estimated);
  const occupants=new Map();
  for(const p of mpPeers.values())if(p.s.ride&&Number.isInteger(p.s.rideSeat))occupants.set(p.s.ride+':'+p.s.rideSeat,p);
  for(const [id,p] of mpPeers){
-  const s=p.s,r=mpSample(p.history,mpRenderTime??s.t);
+  const s=p.s,r=mpSample(p.history,mpRenderTime??s.t)??s;
   p.root.position.set(r.car[0],r.car[1],r.car[2]);p.root.rotation.y=r.car[3];
   const tilt=p.a.map.get(carTilt);
   tilt.rotation.x=r.car[4];tilt.rotation.z=r.car[5];tilt.position.y=r.car[6];
   p.a.map.get(c330Hood).rotation.x=r.hoodAngle;
   const fresh=performance.now()-mpLastSnapshot<400&&mpRenderTime-s.t<250;
   p.renderSpeed=fresh?r.speed:0;
-  [bmwWheels,tractorWheels,c330Wheels,audiWheels][s.vehicle].forEach((w,i)=>{
+  [bmwWheels,tractorWheels,c330Wheels,audiWheels,listingWheels][s.vehicle].forEach((w,i)=>{
    const g=p.a.map.get(w.group);
    g.position.y=r.wheelY[i];p.a.map.get(w.wheel).rotation.x+=p.renderSpeed*dt/w.radius;
    orientWheel(g,tilt,r.steer,VEHICLES[s.vehicle]);
@@ -4720,7 +5030,7 @@ function mpAnimate(dt){
   for(let seat=0;seat<3;seat++){
    const passenger=occupants.get(id+':'+seat),ownSeat=own&&seat===mpRideSeat;
    mpShowSeat(p.seats[seat],seat,s.vehicle,ownSeat?selectedSkin:passenger?.s.skin??0,
-    (!!passenger||ownSeat)&&s.inCar&&[0,3].includes(s.vehicle),ownSeat);
+    (!!passenger||ownSeat)&&s.inCar&&[0,3,4].includes(s.vehicle),ownSeat);
   }
   const labelPos=p.person.visible?p.person.position:p.root.position;
   p.label.position.copy(labelPos);p.label.position.y+=p.person.visible?2.25:VEHICLES[s.vehicle].height+.55;
@@ -4733,13 +5043,13 @@ function mpAnimate(dt){
 }
 
 document.getElementById('mpCancel').onclick=cancelAttempt;
-document.getElementById('mpRefresh').onclick=async()=>{try{const rooms=await mpRequest('list');const box=document.getElementById('mpRooms');box.replaceChildren();for(const r of rooms){const b=document.createElement('button');b.textContent=r.code+' · '+mapNames[r.map]+' · '+r.count+'/'+r.limit;b.onclick=()=>{document.getElementById('mpCode').value=r.code;mpConnect('join');};box.append(b);}if(!rooms.length)box.textContent='Brak publicznych pokoi.';}catch(e){mpMessage.textContent=e.message;}};
+document.getElementById('mpRefresh').onclick=async()=>{if(mpConnecting||gameStarted)return;const started=attempt;try{const rooms=await mpRequest('list');if(started!==attempt||gameStarted)return;const box=document.getElementById('mpRooms');box.replaceChildren();for(const r of rooms){const b=document.createElement('button');b.textContent=r.code+' · '+mapNames[r.map]+' · '+r.count+'/'+r.limit+((r.reserved??r.count)>r.count?' · miejsce zarezerwowane: '+(r.reserved-r.count):'');b.onclick=()=>{document.getElementById('mpCode').value=r.code;mpConnect('join');};box.append(b);}if(!rooms.length)box.textContent='Brak publicznych pokoi.';}catch(e){if(started===attempt)mpMessage.textContent=e.message;}};
 document.getElementById('mpCreate').onclick=()=>mpConnect('create');
 document.getElementById('mpJoin').onclick=()=>mpConnect('join');
 document.getElementById('mpCode').addEventListener('keydown',e=>{if(e.key==='Enter')mpConnect('join');});
 setInterval(mpSync,16);
 addEventListener('pagehide',()=>{
- netClose();
+ netClose(true);
 });
 
 wheelRenderBindings();
