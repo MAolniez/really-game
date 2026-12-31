@@ -1,12 +1,12 @@
 'use strict';
-// REALLY V14 – synchronizacja 25 Hz, rezerwacja sesji i powrót po rozłączeniu.
+// REALLY V18 – synchronizacja 25 Hz, rezerwacja sesji i powrót po rozłączeniu.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const rooms = new Map();
-const PROTOCOL = 14, TICK = 40, SESSION_TTL = 45000;
+const PROTOCOL = 18, TICK = 40, SESSION_TTL = 45000;
 const server = http.createServer((req, res) => {
   const url = (req.url || '').split('?')[0];
   if (url !== '/' && url !== '/really.html') {
@@ -60,26 +60,56 @@ function publicInfo(room){
 function receipt(room,p){
  return {protocol:PROTOCOL,code:room.code,map:room.map,id:p.id,slot:p.slot,token:p.token,limit:room.limit,lastSeq:p.seq,rideRev:p.rideRev};
 }
+function cleanLook(a){
+ a=a&&typeof a==='object'?a:{};
+ const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():null;
+ return {paint:hex(a.paint),outfit:hex(a.outfit),helmetColor:hex(a.helmetColor)||'#f0f0f0',helmet:['none','open','full'].includes(a.helmet)?a.helmet:'none',finish:['original','matte','gloss'].includes(a.finish)?a.finish:'original'};
+}
+function cleanSledPose(s){
+  if(s.sled!==true)return null;
+  const a=s.sledPose;
+  if(vec(a,6,1500)&&Math.hypot(a[0]-s.car[0],a[1]-s.car[1],a[2]-s.car[2])<=9){
+    return [a[0],a[1],a[2],Math.atan2(Math.sin(a[3]),Math.cos(a[3])),clamp(a[4],-1.2,1.2),clamp(a[5],-1.2,1.2)];
+  }
+  const rear=VEHICLE_REAR[s.vehicle]+2.6;
+  return [s.car[0]+Math.sin(s.car[3])*rear,s.car[1],s.car[2]+Math.cos(s.car[3])*rear,s.car[3],0,0];
+}
 function stateOf(d, p, now) {
   const s = d.state;
   if (!s || !safeInt(d.seq) || !finite(d.sentAt) || !safeInt(s.reset) || !safeInt(s.rideRev) ||
       !vec(s.car,7,1500) || !vec(s.person,4,1500) || !vec(s.wheelY,4,10) || !vec(s.walk,4,Math.PI) ||
-      ![0,1,2,3,4].includes(s.vehicle) || ![0,1,2].includes(s.skin) ||
+      ![0,1,2,3,4,5].includes(s.vehicle) || ![0,1,2].includes(s.skin) ||
       !finite(s.speed) || !finite(s.steer) || !finite(s.hoodAngle)) return null;
   return { id:p.id, slot:p.slot, nick:p.nick, seq:d.seq, t:now,
     car:s.car, person:s.person, wheelY:s.wheelY, walk:s.walk,
-    vehicle:s.vehicle, skin:s.skin, inCar:s.inCar === true, speed:clamp(s.speed,-20,60),
+    vehicle:s.vehicle, skin:s.skin, look:cleanLook(s.look), sled:s.sled===true, sledPose:cleanSledPose(s), inCar:s.inCar === true, speed:clamp(s.speed,-20,60),
     steer:clamp(s.steer,-.7,.7), hood:s.hood === true, hoodAngle:clamp(s.hoodAngle,-1.2,0),
     reset:s.reset, rideRev:s.rideRev, ride:null,rideSeat:null };
 }
+const VEHICLE_REAR=[1.96,2.18,1.85,2.14,2.40,2.40];
+function seatAllowed(s,seat){
+  if(!s)return false;
+  if(seat===3)return s.sled===true;
+  if(s.vehicle===2)return seat===1;
+  return [0,3,4,5].includes(s.vehicle)&&[0,1,2].includes(seat);
+}
 function canRide(room,p,target,seat,now) {
   const s=p.state, q=target?.state;
-  if (!p.ws || !target?.ws || !s || !q || p===target || s.inCar || !q.inCar || ![0,3,4].includes(q.vehicle) ||
-      ![0,1,2].includes(seat) || now-q.t>2000 || Math.abs(q.speed)>=1.5) return false;
-  const dx=s.person[0]-q.car[0], dz=s.person[2]-q.car[2], yaw=q.car[3];
+  if (!p.ws || !target?.ws || !s || !q || p===target || s.inCar || !q.inCar || !seatAllowed(q,seat) ||
+      now-q.t>2000 || Math.abs(q.speed)>=1.5) return false;
+  const base=seat===3?q.sledPose:q.car;
+  if(!base)return false;
+  const dx=s.person[0]-base[0], dz=s.person[2]-base[2], yaw=base[3];
   const x=dx*Math.cos(yaw)-dz*Math.sin(yaw), z=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-  const side=seat===1?-1:1,door=seat===0?-.5:.62;
-  if (side*x<.65 || side*x>4.1 || Math.abs(z-door)>1.12 || Math.abs(s.person[1]-q.car[1])>1.8) return false;
+  if(Math.abs(s.person[1]-base[1])>1.8)return false;
+  if(seat===3){
+    if(Math.abs(x)>2.15||Math.abs(z)>1.2)return false;
+  }else if(q.vehicle===2&&seat===1){
+    if(x>=-.8||x<=-3.6||Math.abs(z-.65)>=1.0)return false;
+  }else{
+    const side=seat===1?-1:1,door=seat===0?-.5:.62;
+    if(side*x<.65||side*x>4.1||Math.abs(z-door)>1.12)return false;
+  }
   return ![...room.players.values()].some(other=>other!==p && other.ride===target.id && other.rideSeat===seat);
 }
 function reconcile(room,now) {
@@ -87,7 +117,7 @@ function reconcile(room,now) {
     if (!p.ride) continue;
     const target=room.players.get(p.ride);
     if (!p.state || p.state.inCar || now-p.state.t>5000 || !target?.state || !target.state.inCar ||
-        ![0,3,4].includes(target.state.vehicle) || now-target.state.t>5000) {p.ride=null;p.rideSeat=null;}
+        !seatAllowed(target.state,p.rideSeat) || now-target.state.t>5000) {p.ride=null;p.rideSeat=null;}
   }
 }
 function updateState(ws,d,now) {
@@ -124,7 +154,7 @@ wss.on('connection',ws=>{
     if (!d || typeof d!=='object') return;
     if (d.action==='state') {if(d.protocol===PROTOCOL)updateState(ws,d,Date.now());return;}
     const reply=(result,error)=>send(ws,{req:d.req,result,error});
-    if (d.protocol!==PROTOCOL) return reply(null,'Nieaktualna wersja gry. Wgraj oba pliki REALLY V14 i odśwież (Ctrl+F5).');
+    if (d.protocol!==PROTOCOL) return reply(null,'Nieaktualna wersja gry. Wgraj oba pliki REALLY V18 i odśwież (Ctrl+F5).');
     if(d.action==='list'){
       for(const r of rooms.values())prune(r,Date.now());
       return reply([...rooms.values()].filter(r=>r.public&&[...r.players.values()].some(p=>p.ws)).map(publicInfo));
@@ -154,7 +184,7 @@ wss.on('connection',ws=>{
       if (d.action==='create') {
         let code;
         do {code=crypto.randomBytes(3).toString('hex').toUpperCase();} while (rooms.has(code));
-        r={code,map:[0,1,2,3,4].includes(d.map)?d.map:0,limit:d.limit===30?30:8,public:d.public===true,players:new Map(),tick:0,brokenPosts:new Map()};
+        r={code,map:[0,1,2,3,4,5].includes(d.map)?d.map:0,limit:d.limit===30?30:8,public:d.public===true,players:new Map(),tick:0,brokenPosts:new Map()};
         rooms.set(code,r);
       }
       let slot=1;
@@ -194,4 +224,4 @@ const heartbeat=setInterval(()=>{
   }
 },15000);
 wss.on('close',()=>{clearInterval(ticker);clearInterval(heartbeat);});
-server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('REALLY V14 – serwer gotowy'));
+server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('REALLY V18 – serwer gotowy'));
