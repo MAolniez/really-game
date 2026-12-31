@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REALLY V14.15 · C-330 I AUDI</title>
+<title>REALLY V14.16 · C-330 I AUDI</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif}
@@ -148,7 +148,7 @@ body.hud-hidden #hud,body.hud-hidden #driveCluster,body.hud-hidden #paceNote,bod
 <body>
 
 <div id="hud">
-<strong>REALLY · V14.15</strong><br>
+<strong>REALLY · V14.16</strong><br>
 <span id="clutchHud">Sprzęgło: 0%</span><span id="engineHud"></span><br>
 Punkty driftu: <span id="score">0</span><br>
 Kąt poślizgu: <span id="angle">0</span>°<br>
@@ -156,7 +156,7 @@ Stan: <span id="state">W samochodzie</span><br>
 Kamera: <span id="cameraMode">Trzecia osoba</span><br>
 Mapa: <span id="mapName">Leśny tor</span><br>
 Pojazd: <span id="vehicleName">BMW E36</span><br>
-Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div>
+Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div><div id="draftHud" style="color:#9be0ac"></div>
 </div>
 
 <div id="driveCluster" hidden aria-label="Wskaźniki pojazdu">
@@ -179,7 +179,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
 <div id="status">Ładowanie grafiki 3D...</div>
 
 <div id="startScreen">
- <h1>WITAJ W REALLY V14.15</h1>
+ <h1>WITAJ W REALLY V14.16</h1>
  <p class="subtitle">Wybierz mapę, pojazd i wygląd swojej postaci</p>
 
  <div class="startPanels">
@@ -3609,7 +3609,7 @@ const REAL_VEHICLE=[
  {mass:1370,frontWeight:.52,cgHeight:.54,inertiaRadius:1.27,driveFront:0,torque:210,ratios:[3.74,2.16,1.45,1.10,.83],final:3.64,radius:.32,idle:800,redline:6500,up:6000,down:2300,accelCap:6.4,drag:.45,rolling:.014,snowMu:0.55,snowStiffness:6,snowAssist:0,dryMu:1.04,pitchFlex:.053,rollFlex:.075},
  {mass:4300,frontWeight:.43,cgHeight:1.13,inertiaRadius:1.46,driveFront:.35,torque:330,ratios:[5.2,3.4,2.25,1.5,1.10,.86],final:13,radius:.74,idle:740,redline:2350,up:2160,down:1100,accelCap:3.25,drag:2.5,rolling:.026,snowMu:0.75,snowStiffness:10,snowAssist:0.8,dryMu:.85,pitchFlex:.036,rollFlex:.092},
  {mass:1920,frontWeight:.36,cgHeight:.90,inertiaRadius:1.22,driveFront:0,torque:108,ratios:[5.1,3.55,2.50,1.78,1.31,1.00],final:17,radius:.66,idle:650,redline:2350,up:2150,down:1050,accelCap:2.5,drag:1.65,rolling:.029,snowMu:0.75,snowStiffness:10,snowAssist:2.1,dryMu:.84,pitchFlex:.032,rollFlex:.085},
- {mass:1500,frontWeight:.55,cgHeight:.56,inertiaRadius:1.29,driveFront:.45,torque:265,ratios:[3.58,2.15,1.46,1.09,.84],final:3.90,radius:.33,idle:800,redline:6500,up:6100,down:2350,accelCap:7.0,drag:.48,rolling:.014,snowMu:0.72,snowStiffness:7.7,snowAssist:0,dryMu:1.06,pitchFlex:.046,rollFlex:.064},
+ {mass:1500,frontWeight:.55,cgHeight:.56,inertiaRadius:1.29,driveFront:0,torque:265,ratios:[3.58,2.15,1.46,1.09,.84],final:3.90,radius:.33,idle:800,redline:6500,up:6100,down:2350,accelCap:7.0,drag:.48,rolling:.014,snowMu:0.72,snowStiffness:7.7,snowAssist:0,dryMu:1.06,pitchFlex:.046,rollFlex:.064},
  {mass:1350,frontWeight:.52,cgHeight:.48,inertiaRadius:1.28,driveFront:0,torque:190,ratios:[4.23,2.52,1.66,1.22,1.0],final:3.45,radius:.31,idle:800,redline:6500,up:6100,down:2300,accelCap:5.7,drag:.43,rolling:.014,snowMu:0.55,snowStiffness:6,snowAssist:0,dryMu:1.04,pitchFlex:.038,rollFlex:.055}
 ];
 const REAL_G=9.81;
@@ -3755,6 +3755,14 @@ function advanceRealVehicle(state,params,vehicle,contacts,plane,input,dt){
  const transfer=realClamp(params.mass*state.ax*params.cgHeight/wb,-normal*.30,normal*.30);
  const frontLoad=realClamp(normal*params.frontWeight-transfer,normal*.12,normal*.88),rearLoad=normal-frontLoad;
  const power=engineDrive(state,params,vehicle,input,u,dt);
+ if(state===realState){
+  if(input.manual && state.previousClutch>.75 && input.clutch<.35 && input.gas>.25 && state.manualGear!==0 && state.rpm>params.idle*1.7 && state.engineRunning){state.kickTimer=.48;audioBurst('kick',.85);}
+  state.previousClutch=input.clutch;
+  state.kickTimer=Math.max(0,(state.kickTimer||0)-dt);
+  if(state.kickTimer>0 && state.engineRunning && input.clutch<.35)power.force*=1.35;
+  if(power.brake>.25 && !(state.previousBrake>.25) && speed>1.5)audioBurst('brake',Math.min(1,speed/12));
+  state.previousBrake=power.brake;
+ }
  let forceF=0,forceR=0,torque=0,snowSum=0,roughSum=0,frontSnow=0,rearSnow=0;
  const handTarget=realClamp(input.handbrake,0,1);
  state.handbrake=realLerp(state.handbrake,handTarget,1-Math.exp(-dt*(handTarget>state.handbrake?16:21)));
@@ -3802,13 +3810,15 @@ function advanceRealVehicle(state,params,vehicle,contacts,plane,input,dt){
   if(!state.tireSlip)state.tireSlip=[0,0,0,0];
   const sideways=realClamp((Math.abs(alpha)-.075)/.33,0,1)*realClamp((Math.abs(lat)-.4)/3,0,1);
   const scrub=realClamp((Math.abs(state.wheelSpeeds[i]-long)-.65)/4.5,0,1);
-  state.tireSlip[i]=Math.max(sideways,scrub);
+  state.tireSlip[i]=Math.max(sideways,scrub,
+  state===realState && !front && params.driveFront===0 && state.kickTimer>0 ? .85:0,
+  power.brake>.2 && speed>1.5 ? power.brake*(front?.75:.55):0);
  }
  const n=contacts.length,snow=snowSum/n,rough=roughSum/n;
  state.frontSnow=frontSnow/frontContacts.length;state.rearSnow=rearSnow/rearContacts.length;
  // Opór toczenia i powietrza działa przeciwnie do wektora prędkości.
  if(speed>.005){
-  const resistance=params.mass*REAL_G*(params.rolling+.032*rough+.015*snow)+params.drag*speed*speed;
+  const resistance=params.mass*REAL_G*(params.rolling+.032*rough+.015*snow)+params.drag*speed*speed*(1-(state===realState?(state.draftFactor||0):0)*.55);
   const drag=Math.min(resistance,params.mass*speed/Math.max(dt,.0005));
   forceF-=drag*u/speed;forceR-=drag*v/speed;
  }
@@ -4611,6 +4621,18 @@ function updateCarPhysics(dt){
  const plane=fitWheelPlane(contacts,contacts.map(c=>c.height));
  const oldPosition=car.position.clone(),oldYaw=car.rotation.y;
  const wasRunning=realState.engineRunning;
+ let draft=0;
+ if(currentMap===4 && !mpRecovery && performance.now()-mpLastSnapshot<400 && Math.hypot(realState.vx,realState.vz)>8){
+  const yaw=car.rotation.y,fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+  for(const p of mpPeers.values()){
+   if(!p.s.inCar||!p.root.visible||Math.abs(p.root.position.y-car.position.y)>3)continue;
+   const dx=p.root.position.x-car.position.x,dz=p.root.position.z-car.position.z;
+   const ahead=dx*fx+dz*fz,lateral=Math.abs(dx*fz-dz*fx);
+   if(ahead>4&&ahead<45&&lateral<3.5&&Math.cos(p.root.rotation.y-yaw)>.85&&Math.abs(p.renderSpeed||0)>5)draft=Math.max(draft,(1-ahead/45)*(1-lateral/3.5));
+  }
+ }
+ realState.draftFactor=realLerp(realState.draftFactor||0,draft,1-Math.exp(-dt*5));
+ document.getElementById('draftHud').textContent=realState.draftFactor>.05?'DRAFT: '+Math.round(realState.draftFactor*55)+'% mniej oporu':'';
  const step=advanceRealVehicle(realState,REAL_VEHICLE[activeVehicle],PHYSICS,contacts,plane,inputs,dt);
  if(manual&&wasRunning&&!realState.engineRunning)status.textContent='Silnik zgasł. '+keyLabel(bindings.clutch)+' lub luz, następnie '+keyLabel(bindings.ignition)+' – uruchom silnik.';
  realGear=step.gear;
@@ -5208,10 +5230,10 @@ function audioBurst(type,intensity=1){
  if(!audioCtx||!audioNoise||audioMuted||paused||!gameStarted)return;
  const ctx=audioCtx,t=ctx.currentTime,src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
  src.buffer=audioNoise;
- const impact=type==='impact',start=type==='start',duration=impact?.22:start?.28:.12;
- f.type=impact?'lowpass':'bandpass';f.frequency.value=impact?430:start?700:1450;f.Q.value=impact?.65:1.2;
+ const impact=type==='impact',start=type==='start',duration=impact?.22:start?.28:type==='kick'?.34:type==='brake'?.25:.12;
+ f.type=impact?'lowpass':'bandpass';f.frequency.value=impact?430:start?700:type==='kick'?1050:type==='brake'?2400:1450;f.Q.value=impact?.65:1.2;
  g.gain.setValueAtTime(.0001,t);
- g.gain.exponentialRampToValueAtTime(Math.max(.0002,realClamp(intensity,.01,1)*(impact?.36:start?.11:.08)),t+.012);
+ g.gain.exponentialRampToValueAtTime(Math.max(.0002,realClamp(intensity,.01,1)*(impact?.36:start?.11:type==='kick'?.24:type==='brake'?.19:.08)),t+.012);
  g.gain.exponentialRampToValueAtTime(.0001,t+duration);
  src.connect(f);f.connect(g);g.connect(audioMaster);src.start(t,Math.random());src.stop(t+duration+.03);
  src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();};
@@ -6167,4 +6189,3 @@ requestAnimationFrame(animate);
 </script>
 </body>
 </html>
-
