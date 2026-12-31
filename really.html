@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REALLY V14.32 · C-330 I AUDI</title>
+<title>REALLY V14.36 · PERSONALIZACJA</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif}
@@ -145,12 +145,30 @@ body.hud-hidden #hud,body.hud-hidden #driveCluster,body.hud-hidden #paceNote,bod
 #cameraMenu label{display:block;text-align:left;margin:14px 0}#cameraMenu input{width:100%;accent-color:#e54848}#cameraMenu output{float:right}
 #miniMap{position:fixed;right:16px;top:16px;width:min(290px,36vw);height:auto;z-index:4;pointer-events:none;filter:drop-shadow(0 2px 3px #000b)}
 #miniMap[hidden],body.hud-hidden #miniMap{display:none!important}
+/* V14.36 — personalizacja */
+:root{--really-accent:#d82e2e}
+#startScreen h1{color:var(--really-accent)}
+#playButton,.menu button:not(.secondary):not(.selected){background:var(--really-accent)}
+#playButton:hover,.menu button:not(.secondary):not(.selected):hover{background:var(--really-accent);filter:brightness(1.16)}
+#appearanceMenu{display:none;width:min(510px,95vw)}
+#appearanceMenu #appearancePanel{background:transparent;border:0;box-shadow:none;padding:0}
+.appearanceSection{margin-top:17px;padding-top:12px;border-top:1px solid #ffffff25;text-align:left}
+.appearanceSection h3{margin:0 0 6px;font-size:16px}
+.appearanceRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:14px;text-align:left}
+.appearanceRow select{max-width:60%;min-height:34px;background:#141d25;color:white;border:1px solid #ffffff40;border-radius:6px;padding:5px}
+.appearanceRow input[type=color]{width:58px;height:34px;flex-shrink:0;padding:2px;background:#141d25;border:1px solid #ffffff40;border-radius:6px;cursor:pointer}
+.previewHead.helmet-open,.previewHead.helmet-full{background:var(--helmet);width:28px;height:28px;left:14px;top:-3px;border:1px solid #ffffff6b}
+.previewHead.helmet-open::after{content:"";position:absolute;left:5px;right:5px;top:11px;bottom:2px;background:#e3b58c;border-radius:5px 5px 8px 8px}
+.previewHead.helmet-full::after{content:"";position:absolute;left:2px;right:2px;top:9px;height:8px;background:linear-gradient(170deg,#7b98ac,#182330 55%);border-radius:3px;border:1px solid #090f17}
+#appearancePanel button.appearanceReset{background:#394650;font-size:13px}
+#appearancePanel button.appearanceReset:hover{background:#53616d}
+#appearancePanel .appearanceNote{font-size:12px;color:#b8c2cd;line-height:1.4;text-align:left}
 </style>
 </head>
 <body>
 
 <div id="hud">
-<strong>REALLY · V14.32</strong><br>
+<strong>REALLY · V14.36</strong><br>
 <span id="clutchHud">Sprzęgło: 0%</span><span id="engineHud"></span><br>
 Punkty driftu: <span id="score">0</span><br>
 Kąt poślizgu: <span id="angle">0</span>°<br>
@@ -182,7 +200,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
 <div id="headNotice" role="status" style="position:fixed;top:75px;left:50%;transform:translateX(-50%);z-index:60;background:#18242e;padding:10px;border-radius:8px;display:none;pointer-events:none"></div><div id="status">Ładowanie grafiki 3D...</div>
 
 <div id="startScreen">
- <h1>WITAJ W REALLY V14.32</h1>
+ <h1>WITAJ W REALLY V14.36</h1>
  <p class="subtitle">Wybierz mapę, pojazd i wygląd swojej postaci</p>
 
  <div class="startPanels">
@@ -205,9 +223,9 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
    <p class="vehicleDescription">BMW E36 · 150 km/h</p>
   </div>
 
-  <div class="startPanel">
-   <h2>ZMIEŃ SKINA</h2>
-   <p>Wybierz ubranie swojej postaci.</p>
+  <div class="startPanel" id="appearancePanel">
+   <h2>PERSONALIZACJA</h2>
+   <p>Wybierz strój, kask i własne kolory.</p>
    <div id="skinPreview">
     <div class="previewPerson">
      <div class="previewHead"></div>
@@ -219,6 +237,24 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
    <button class="skinChoice selected" data-skin="0">NIEBIESKI STRÓJ</button>
    <button class="skinChoice" data-skin="1">CZERWONY STRÓJ</button>
    <button class="skinChoice" data-skin="2">CZARNY STRÓJ</button>
+   <div class="appearanceSection">
+    <h3>Strój i kask</h3>
+    <label class="appearanceRow">Własny kolor ubrania <input id="outfitColor" type="color" value="#2874c8"></label>
+    <label class="appearanceRow">Typ kasku <select id="helmetType"><option value="none">Bez kasku</option><option value="open">Otwarty</option><option value="full">Pełny z wizjerem</option></select></label>
+    <label class="appearanceRow">Kolor kasku <input id="helmetColor" type="color" value="#f0f0f0"></label>
+   </div>
+   <div class="appearanceSection">
+    <h3>Lakier pojazdu</h3>
+    <label class="appearanceRow">Pojazd <select id="appearanceVehicle"></select></label>
+    <label class="appearanceRow">Kolor karoserii <input id="paintColor" type="color" value="#d9342b"></label>
+    <label class="appearanceRow">Wykończenie <select id="paintFinish"><option value="original">Fabryczne</option><option value="matte">Matowe</option><option value="gloss">Błyszczące</option></select></label>
+    <button class="appearanceReset" id="paintReset" type="button">PRZYWRÓĆ FABRYCZNY LAKIER</button>
+   </div>
+   <div class="appearanceSection">
+    <label class="appearanceRow">Kolor interfejsu <input id="accentColor" type="color" value="#d82e2e"></label>
+    <button class="appearanceReset" id="appearanceReset" type="button">PRZYWRÓĆ DOMYŚLNY WYGLĄD</button>
+    <p class="appearanceNote">Wygląd zapisuje się w tej przeglądarce. Własne kolory i kaski są widoczne lokalnie; multiplayer zachowuje dotychczasowe skiny.</p>
+   </div>
   </div>
 
   <div class="startPanel mpPanel">
@@ -290,6 +326,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
   <button id="tcsToggle" class="secondary">TCS: WYŁĄCZONA</button><button id="absToggle" class="secondary">ABS: WŁĄCZONY</button><button id="aiToggle" class="secondary">AI: WYŁĄCZONE</button><label>Przeciwnicy AI: <input id="aiCount" type="number" min="1" max="10" value="5" style="width:55px"></label><button id="webTrack" class="secondary">HEAD TRACKING (KAMERA): WYŁĄCZONY</button><div id="webState" role="status" style="font-size:13px;color:#bdeaff;overflow-wrap:anywhere">Kamera wyłączona</div><label><input type="checkbox" id="webInvertPitch"> Odwróć góra/dół</label><label><input type="checkbox" id="webInvertYaw"> Odwróć lewo/prawo</label><div id="webAngles" style="font-size:12px"></div><label>Czułość <input id="webSensitivity" type="range" min="1" max="3" step="0.1" value="1.5"></label><video id="webPreview" muted playsinline hidden style="width:140px;max-width:100%"></video><button id="trackCenter" class="secondary">CENTRUJ KAMERĘ</button><button id="openCameraButton" class="secondary" style="background:#286b9c">REGULACJA KAMERY</button>
   <button id="openMapsButton" class="secondary">WYBIERZ MAPĘ</button>
   <button id="openGraphicsButton" class="secondary">GRAFIKA</button>
+  <button id="openAppearanceButton" class="secondary">PERSONALIZACJA</button>
    <button id="openControlsButton" class="secondary">STEROWANIE</button>
   <button id="resetButton" class="secondary">RESET AUTA</button>
   <button id="transmissionToggle" class="secondary">SKRZYNIA: MANUALNA</button>
@@ -318,6 +355,10 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
  </div>
  <div class="menu" id="cameraMenu"><h1>KAMERA</h1><p>Ustaw pozycję i pole widzenia.</p><label>Wysokość kamery w kabinie<output id="camOut_height"></output><input type="range" id="cam_height" min="-0.25" max="0.35" step="0.01" value="0"></label><label>Przód / tył w kabinie<output id="camOut_forward"></output><input type="range" id="cam_forward" min="-0.25" max="0.25" step="0.01" value="0"></label><label>Lewo / prawo w kabinie<output id="camOut_side"></output><input type="range" id="cam_side" min="-0.2" max="0.2" step="0.01" value="0"></label><label>Pole widzenia (FOV)<output id="camOut_fov"></output><input type="range" id="cam_fov" min="45" max="100" step="1" value="65"></label><label>Odległość kamery zewnętrznej<output id="camOut_distance"></output><input type="range" id="cam_distance" min="5" max="25" step="0.5" value="11"></label><label>Wysokość kamery zewnętrznej<output id="camOut_outerHeight"></output><input type="range" id="cam_outerHeight" min="-1" max="4" step="0.1" value="0"></label><button id="cameraReset" class="secondary">DOMYŚLNE</button><button id="cameraBack" class="secondary">WRÓĆ</button></div>
  <div class="menu" id="graphicsMenu"><h1>GRAFIKA</h1><button data-quality="low">SZYBKA · NISKA</button><button data-quality="medium">NORMALNA · ŚREDNIA</button><button data-quality="high">REALISTYCZNA · BAJECZNA</button><button id="graphicsBack" class="secondary">WRÓĆ</button></div>
+ <div class="menu" id="appearanceMenu">
+  <div id="appearancePauseSlot"></div>
+  <button class="secondary" id="appearanceBack" type="button">WRÓĆ DO PAUZY</button>
+ </div>
  <div class="menu" id="controlsMenu">
   <div id="controlsPauseSlot"></div>
   <button class="secondary" id="controlsBack" type="button">WRÓĆ DO PAUZY</button>
@@ -857,6 +898,17 @@ function getRoadInfo(
  }
 
  if(best)return best;
+ // Daytona: wnętrze owalu jest przejezdne, zewnętrzna krawędź pozostaje zamknięta.
+ if(currentMap===4){
+  const x=position.x,z=position.z;
+  let inside=false;
+  for(let i=0,j=roadFrames.length-2;i<roadFrames.length-1;j=i++){
+   const a=roadFrames[i].apron,b=roadFrames[j].apron;
+   if((a.z>z)!==(b.z>z) && x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;
+  }
+  if(inside)return {inside:true,height:-.09,segment:null,onBridge:false,surface:'Trawa',snow:0};
+ }
+
  // Pobocza, trawa i skarpy są przejezdne, nie są niewidzialnymi ścianami.
  if(currentMap===3&&rallyTerrain){
   const {x,z}=position;
@@ -1719,6 +1771,19 @@ function buildDaytonaMap(){
   if(i%2===0)pits.push([lift(f.at(v),.016),lift(f.at(-DAYTONA_HALF-DAYTONA_APRON+.25),.016),lift(f.at(v).addScaledVector(f.t,.12),.016),lift(f.at(-DAYTONA_HALF-DAYTONA_APRON+.25).addScaledVector(f.t,.12),.016)]);
  }
  quadMesh(pits,white);
+ // Stylizowana aleja serwisowa: osobny pas, stanowiska, mur i tablice.
+ const pitFrames=roadFrames.filter(f=>f.p.z>100&&Math.abs(f.p.x)<320*daytonaScale);
+ const pitWall=[],pitLane=[],pitMarks=[];
+ for(let i=0;i<ROAD_STEPS;i++){
+  const f=roadFrames[i],g=roadFrames[i+1];if(f.p.z<100||g.p.z<100||Math.abs(f.p.x)>320*daytonaScale||Math.abs(g.p.x)>320*daytonaScale)continue;
+  const a=-DAYTONA_HALF-10.8,b=-DAYTONA_HALF-6;
+  pitLane.push([lift(f.at(a),.008),lift(f.at(b),.008),lift(g.at(a),.008),lift(g.at(b),.008)]);
+  pitWall.push([f.at(a),lift(f.at(a),.8),g.at(a),lift(g.at(a),.8)]);
+  if(i%2===0)pitMarks.push([lift(f.at(a+.3),.025),lift(f.at(b),.025),lift(f.at(a+.3).addScaledVector(f.t,.15),.025),lift(f.at(b).addScaledVector(f.t,.15),.025)]);
+ }
+ quadMesh(pitLane,apronMat);quadMesh(pitWall,concrete);quadMesh(pitMarks,white);
+ for(let i=0;i<pitFrames.length;i+=3){const f=pitFrames[i],q=f.at(-DAYTONA_HALF-11.2);const sign=new THREE.Mesh(new THREE.BoxGeometry(1.5,.65,.15),yellow);sign.position.copy(q);sign.position.y+=1.3;sign.rotation.y=Math.atan2(f.t.x,f.t.z);mapRoot.add(sign);}
+
  // Trybuny wzdłuż tri-ovalu. Instancjonowanie ogranicza liczbę wywołań grafiki.
  const standRows=[],seats=[],poles=[];
  for(let i=0;i<ROAD_STEPS;i+=4){
@@ -2683,10 +2748,12 @@ const listingBody=new THREE.Group(),listingWheels=[];
 listingBody.name='E36_320i_Pearl';
 carTilt.add(listingBody);
 const driftBMWBody=new THREE.Group(),driftBMWheels=[];carTilt.add(driftBMWBody);
-let driftShifter,driftHydro;
+let driftShifter,driftHydro,hydroArm,hydroForearm,hydroHand;
+const listingPaintMaterials=[];
 function buildListingBMW(listingBody,listingWheels,isDrift){
  const standard=(color,roughness=.5,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide,...extra});
  const paint=new THREE.MeshPhysicalMaterial({color:isDrift?0x101116:0xf8f7f4,metalness:.12,roughness:.23,clearcoat:1,clearcoatRoughness:.13,side:THREE.DoubleSide});
+ listingPaintMaterials[isDrift?1:0]=paint;
  const trim=standard(0x171b21,.76),black=standard(0x111217,.9),seam=standard(0x6a7078,.72);
  const whiteRim=standard(0xfafafa,.31,.2),steel=standard(0xabb1b8,.31,.72);
  const brakeMetal=standard(0x666a70,.63,.40),tailStripe=standard(0x6a1016,.47);
@@ -2915,8 +2982,8 @@ function buildListingBMW(listingBody,listingWheels,isDrift){
   beam([-.78,.48,.65],[.78,1.58,.65],.055,cage);
   driftShifter=new THREE.Group();driftShifter.position.set(0,.70,-.45);listingBody.add(driftShifter);
   box(.035,.24,.035,0,.12,0,steel,driftShifter);const k=mesh(new THREE.SphereGeometry(.055,16,12),black,driftShifter);k.position.y=.26;
-  box(.14,.07,.22,.17,.73,-.12,steel);
-  driftHydro=new THREE.Group();driftHydro.position.set(.17,.76,-.12);listingBody.add(driftHydro);
+  box(.14,.07,.22,.18,.73,-.45,steel);
+  driftHydro=new THREE.Group();driftHydro.position.set(.18,.76,-.45);listingBody.add(driftHydro);
   box(.035,.37,.035,0,.185,0,steel,driftHydro);box(.055,.15,.055,0,.35,0,black,driftHydro);
  }else{
  const shaft=mesh(new THREE.CylinderGeometry(.028,.04,.19,12),steel);shaft.position.set(0,.79,-.45);
@@ -2971,6 +3038,12 @@ function buildListingBMW(listingBody,listingWheels,isDrift){
 
 buildListingBMW(listingBody,listingWheels,false);
 buildListingBMW(driftBMWBody,driftBMWheels,true);
+const hydroReach=new THREE.Group();driftBMWBody.add(hydroReach);hydroReach.visible=false;
+hydroArm=makeArmSegment(new THREE.Vector3(0,0,0),new THREE.Vector3(0,1,0),.065,sleeveMat,hydroReach);
+hydroForearm=makeArmSegment(new THREE.Vector3(0,0,0),new THREE.Vector3(0,1,0),.052,sleeveMat,hydroReach);
+hydroHand=new THREE.Mesh(new THREE.SphereGeometry(.062,12,10),handMat);hydroReach.add(hydroHand);
+function hydroSegment(mesh,a,b){const d=b.clone().sub(a);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.scale.y=d.length();mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());}
+
 // Nadkola i widoczne elementy zawieszenia, osobne dla każdego modelu.
 const archLiner=new THREE.MeshStandardMaterial({color:0x17191b,roughness:.92,side:THREE.DoubleSide});
 const springSteel=new THREE.MeshStandardMaterial({color:0x8e2222,metalness:.65,roughness:.38});
@@ -2991,14 +3064,17 @@ function addWheelDetails(parent,items,color){
   const pts=[];for(let i=0;i<=60;i++){const t=i/60,a=t*Math.PI*10;pts.push(new THREE.Vector3(Math.cos(a)*sr,t*h,Math.sin(a)*sr));}
   add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,.012,6,false),springSteel,sx,base,z);
  }
+ return paint;
 }
 const bmwWheelDetails=new THREE.Group();carTilt.add(bmwWheelDetails);bmwParts.push(bmwWheelDetails);
-addWheelDetails(bmwWheelDetails,bmwWheels,bodyMat.color.getHex());
-addWheelDetails(tractorBody,tractorWheels,0x368437);
-addWheelDetails(c330Body,c330Wheels,0xe5b72d);
-addWheelDetails(audiBody,audiWheels,0xe8e8e8);
-addWheelDetails(listingBody,listingWheels,0xf8f7f4);
-addWheelDetails(driftBMWBody,driftBMWheels,0x101116);
+const archPaints=[
+ addWheelDetails(bmwWheelDetails,bmwWheels,bodyMat.color.getHex()),
+ addWheelDetails(tractorBody,tractorWheels,0x368437),
+ addWheelDetails(c330Body,c330Wheels,0xe5b72d),
+ addWheelDetails(audiBody,audiWheels,0xe8e8e8),
+ addWheelDetails(listingBody,listingWheels,0xf8f7f4),
+ addWheelDetails(driftBMWBody,driftBMWheels,0x101116)
+];
 
 let hoodOpen=false;
 function toggleHood(){
@@ -3019,6 +3095,7 @@ function toggleHood(){
 }
 function selectVehicle(index){
  selectedVehicle=index;
+ appearanceSyncVehicle(index);
  document.querySelectorAll('.vehicleChoice').forEach(b=>b.classList.toggle('selected',Number(b.dataset.vehicle)===index));
  document.querySelectorAll('.vehicleDescription').forEach(el=>{
   el.textContent=['BMW E36 · 150 km/h','Ciągnik · 45 km/h · lepsza przyczepność na śniegu','Ursus C-330 · 25 km/h · 6 biegów · otwierana maska','Audi Quattro · 170 km/h · napęd 4x4 (model uproszczony)','BMW E36 320i · 1992 · 2.0 R6 · perłowa biel · 150 KM · RWD','BMW 320i DRIFT · czarne · klatka · hydro · RWD'][index];
@@ -3140,28 +3217,162 @@ player.visible=false;
 const skinColors=[0x2874c8,0xc52c2c,0x24272b];
 let selectedSkin=0;
 
-function changeSkin(index){
- selectedSkin=index;
- const color=skinColors[index];
+// V14.36 — niezależna personalizacja samochodów, postaci i interfejsu.
+const appearanceKey='really-appearance-v1';
+const hexColor=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():null;
+const colorHex=n=>'#'+n.toString(16).padStart(6,'0');
+const appearanceDefaults=()=>({skin:0,outfit:null,helmet:'none',helmetColor:'#f0f0f0',accent:'#d82e2e',colors:VEHICLES.map(()=>null),finishes:VEHICLES.map(()=>'original')});
+let appearance=appearanceDefaults();
+try{
+ const saved=JSON.parse(localStorage.getItem(appearanceKey)||'{}');
+ if(saved&&typeof saved==='object'){
+  if(Number.isInteger(saved.skin)&&saved.skin>=0&&saved.skin<skinColors.length)appearance.skin=saved.skin;
+  appearance.outfit=hexColor(saved.outfit);
+  appearance.helmet=['none','open','full'].includes(saved.helmet)?saved.helmet:'none';
+  appearance.helmetColor=hexColor(saved.helmetColor)||appearance.helmetColor;
+  appearance.accent=hexColor(saved.accent)||appearance.accent;
+  if(Array.isArray(saved.colors))appearance.colors=VEHICLES.map((_,i)=>hexColor(saved.colors[i]));
+  if(Array.isArray(saved.finishes))appearance.finishes=VEHICLES.map((_,i)=>['original','matte','gloss'].includes(saved.finishes[i])?saved.finishes[i]:'original');
+ }
+}catch{}
+function saveAppearance(){try{localStorage.setItem(appearanceKey,JSON.stringify(appearance));}catch{}}
+const appearancePaintGroups=[
+ [bodyMat,pillarMat,roof.material,archPaints[0]],
+ [tractorPaint,archPaints[1]],
+ [c330Yellow,archPaints[2]],
+ [audiWhite,archPaints[3]],
+ [listingPaintMaterials[0],archPaints[4]],
+ [listingPaintMaterials[1],archPaints[5]]
+];
+const defaultPaints=new Map();
+for(const group of appearancePaintGroups)for(const m of group){
+ defaultPaints.set(m,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat,clearcoatRoughness:m.clearcoatRoughness,remote:m.clone()});
+}
+function applyVehiclePaint(index){
+ for(const mat of appearancePaintGroups[index]){
+  const original=defaultPaints.get(mat),finish=appearance.finishes[index],color=appearance.colors[index];
+  mat.color.setHex(color?parseInt(color.slice(1),16):original.color);
+  mat.roughness=finish==='matte'?.88:finish==='gloss'?.18:original.roughness;
+  mat.metalness=finish==='matte'?.04:finish==='gloss'?.28:original.metalness;
+  if(original.clearcoat!==undefined){
+   mat.clearcoat=finish==='matte'?0:finish==='gloss'?1:original.clearcoat;
+   mat.clearcoatRoughness=finish==='gloss'?.09:original.clearcoatRoughness;
+  }
+  mat.needsUpdate=true;
+ }
+}
+const appearancePanel=document.getElementById('appearancePanel');
+const appearanceHome=appearancePanel.parentElement;
+const appearanceMenu=document.getElementById('appearanceMenu');
+const appearanceVehicle=document.getElementById('appearanceVehicle');
+for(let i=0;i<VEHICLES.length;i++){
+ const option=document.createElement('option');option.value=String(i);option.textContent=VEHICLES[i].name;appearanceVehicle.append(option);
+}
+function appearanceSyncVehicle(index){
+ if(index<0||index>=VEHICLES.length)return;
+ appearanceVehicle.value=String(index);
+ document.getElementById('paintColor').value=appearance.colors[index]||colorHex(defaultPaints.get(appearancePaintGroups[index][0]).color);
+ document.getElementById('paintFinish').value=appearance.finishes[index];
+}
+appearanceVehicle.onchange=()=>appearanceSyncVehicle(Number(appearanceVehicle.value));
+document.getElementById('paintColor').oninput=e=>{
+ const i=Number(appearanceVehicle.value);appearance.colors[i]=hexColor(e.target.value);applyVehiclePaint(i);saveAppearance();
+};
+document.getElementById('paintFinish').onchange=e=>{
+ const i=Number(appearanceVehicle.value);appearance.finishes[i]=e.target.value;applyVehiclePaint(i);saveAppearance();
+};
+document.getElementById('paintReset').onclick=()=>{
+ const i=Number(appearanceVehicle.value);appearance.colors[i]=null;appearance.finishes[i]='original';applyVehiclePaint(i);appearanceSyncVehicle(i);saveAppearance();
+};
 
+// Kaski są częścią rzeczywistego modelu 3D postaci. Przednia część jest skierowana w -Z.
+const helmetShellMat=new THREE.MeshPhysicalMaterial({color:0xf0f0f0,roughness:.27,metalness:.1,clearcoat:.65});
+const helmetTrimMat=new THREE.MeshStandardMaterial({color:0x15191e,roughness:.8});
+const helmetVisorMat=new THREE.MeshPhysicalMaterial({color:0x263645,roughness:.15,metalness:.55,clearcoat:1,side:THREE.DoubleSide});
+function makeHelmet(headMesh,radius){
+ const root=new THREE.Group(),open=new THREE.Group(),full=new THREE.Group();
+ root.name='CustomHelmet';root.position.copy(headMesh.position);root.scale.setScalar(radius/.21);headMesh.parent.add(root);
+ root.add(open,full);
+ function mesh(parent,g,m,x=0,y=0,z=0){
+  const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;
+ }
+ for(const variant of [open,full]){
+  mesh(variant,new THREE.SphereGeometry(.229,24,16,0,Math.PI*2,0,Math.PI*.49),helmetShellMat);
+  mesh(variant,new THREE.SphereGeometry(.229,24,16,-Math.PI*.05,Math.PI*1.1,Math.PI*.47,Math.PI*.39),helmetShellMat);
+  for(const sign of [-1,1]){
+   const ear=mesh(variant,new THREE.SphereGeometry(1,16,12),helmetTrimMat,sign*.205,-.015,.004);ear.scale.set(.035,.105,.104);
+  }
+ }
+ const rim=mesh(open,new THREE.TorusGeometry(.181,.013,8,24,Math.PI),helmetTrimMat,0,-.097,.01);rim.rotation.x=Math.PI/2;
+ mesh(full,new THREE.SphereGeometry(.231,24,12,Math.PI*1.16,Math.PI*.68,Math.PI*.39,Math.PI*.22),helmetVisorMat);
+ mesh(full,new THREE.SphereGeometry(.230,24,10,Math.PI*1.04,Math.PI*.92,Math.PI*.60,Math.PI*.27),helmetShellMat);
+ root.visible=false;open.visible=false;full.visible=false;
+ return {root,open,full};
+}
+const driverHelmet=makeHelmet(head,.21),walkingHelmet=makeHelmet(playerHead,.24);
+function showHelmet(helmet,visible){
+ helmet.root.visible=visible&&appearance.helmet!=='none';
+ helmet.open.visible=appearance.helmet==='open';
+ helmet.full.visible=appearance.helmet==='full';
+}
+function updateLocalHelmetVisibility(){
+ showHelmet(driverHelmet,head.visible);
+ showHelmet(walkingHelmet,playerHead.visible);
+ if(appearance.helmet!=='none'){hair.visible=false;playerHair.visible=false;}
+}
+function applyHelmet(){
+ helmetShellMat.color.set(appearance.helmetColor);
+ const preview=appearancePanel.querySelector('.previewHead');
+ preview.classList.toggle('helmet-open',appearance.helmet==='open');
+ preview.classList.toggle('helmet-full',appearance.helmet==='full');
+ preview.style.setProperty('--helmet',appearance.helmetColor);
+ document.getElementById('helmetType').value=appearance.helmet;
+ document.getElementById('helmetColor').value=appearance.helmetColor;
+ updateInteriorVisibility();
+}
+document.getElementById('helmetType').onchange=e=>{appearance.helmet=e.target.value;applyHelmet();saveAppearance();};
+document.getElementById('helmetColor').oninput=e=>{appearance.helmetColor=hexColor(e.target.value)||appearance.helmetColor;applyHelmet();saveAppearance();};
+function changeSkin(index,keepCustom=false){
+ selectedSkin=index;appearance.skin=index;
+ if(!keepCustom)appearance.outfit=null;
+ const color=appearance.outfit?parseInt(appearance.outfit.slice(1),16):skinColors[index];
  clothesMat.color.setHex(color);
  sleeveMat.color.setHex(color);
-
- document.querySelectorAll('.skinChoice').forEach(button=>{
-  button.classList.toggle(
-   'selected',Number(button.dataset.skin)===index
-  );
- });
-
- document.getElementById('previewBody').style.background=
-  '#'+color.toString(16).padStart(6,'0');
+ document.querySelectorAll('.skinChoice').forEach(button=>button.classList.toggle('selected',!appearance.outfit&&Number(button.dataset.skin)===index));
+ document.getElementById('previewBody').style.background=colorHex(color);
+ document.getElementById('outfitColor').value=colorHex(color);
+ saveAppearance();
 }
-
-document.querySelectorAll('.skinChoice').forEach(button=>{
- button.addEventListener('click',()=>{
-  changeSkin(Number(button.dataset.skin));
- });
-});
+document.querySelectorAll('.skinChoice').forEach(button=>button.addEventListener('click',()=>changeSkin(Number(button.dataset.skin))));
+document.getElementById('outfitColor').oninput=e=>{appearance.outfit=hexColor(e.target.value);changeSkin(selectedSkin,true);};
+function applyAccent(){
+ document.documentElement.style.setProperty('--really-accent',appearance.accent);
+ document.getElementById('accentColor').value=appearance.accent;
+}
+document.getElementById('accentColor').oninput=e=>{appearance.accent=hexColor(e.target.value)||appearance.accent;applyAccent();saveAppearance();};
+function appearanceInit(){
+ changeSkin(appearance.skin,true);
+ appearancePaintGroups.forEach((_,i)=>applyVehiclePaint(i));
+ appearanceSyncVehicle(Number(appearanceVehicle.value)||0);
+ applyHelmet();applyAccent();saveAppearance();
+}
+document.getElementById('appearanceReset').onclick=()=>{appearance=appearanceDefaults();appearanceInit();};
+let showingAppearanceMenu=false;
+function returnAppearanceHome(){
+ showingAppearanceMenu=false;appearanceMenu.style.display='none';
+ if(appearancePanel.parentElement!==appearanceHome){
+  appearanceHome.insertBefore(appearancePanel,appearanceHome.querySelector('.mpPanel'));
+ }
+}
+function closeAppearanceMenu(){returnAppearanceHome();document.getElementById('pauseMenu').style.display='block';}
+document.getElementById('openAppearanceButton').onclick=()=>{
+ if(!paused)return;
+ showingAppearanceMenu=true;
+ document.getElementById('pauseMenu').style.display='none';
+ document.getElementById('appearancePauseSlot').append(appearancePanel);
+ appearanceSyncVehicle(activeVehicle);appearanceMenu.style.display='block';appearanceMenu.scrollTop=0;
+};
+document.getElementById('appearanceBack').onclick=closeAppearanceMenu;
 
 function updateInteriorVisibility(){
  steeringAssembly.visible=true;
@@ -3169,6 +3380,7 @@ function updateInteriorVisibility(){
  hair.visible=!firstPerson;
  playerHead.visible=!firstPerson;
  playerHair.visible=!firstPerson;
+ updateLocalHelmetVisibility();
  hands.visible=inCar;
  driver.visible=inCar;
  interior.visible=true;
@@ -3199,7 +3411,7 @@ const actions=[
  ['gear4','Bieg 4','Digit4'],
  ['gear5','Bieg 5','Digit5'],
  ['gear6','Bieg 6','Digit6'],
- ['gearN','Luz','Digit0'],
+ ['gearN','Luz','KeyN'],
  ['gearR','Wsteczny (manual)','KeyB'],
  ['gearUp','Bieg wyżej','KeyQ'],
  ['gearDown','Bieg niżej','KeyZ'],
@@ -4038,6 +4250,7 @@ function reset(){
    car.position.copy(a);heading=Math.atan2(a.x-b.x,a.z-b.z);carSegment=i;
   }
  }
+ if(currentMap===4){const n=Math.max(0,(mp?.slot||1)-1),u=(1-(8+Math.floor(n/2)*10)/DAYTONA_LENGTH)%1,f=daytonaFrame(u*ROAD_STEPS);car.position.copy(f.at(n%2?2.2:-2.2));heading=Math.atan2(-f.t.x,-f.t.z);carSegment=Math.floor(u*ROAD_STEPS);}
  previousTirePoints=[];
  if(currentMap===2)car.position.y=padTerrainHeight(car.position.x,car.position.z);
  velocity=0;
@@ -4388,6 +4601,7 @@ document.querySelectorAll('[data-quality]').forEach(b=>b.onclick=()=>applyGraphi
 function setPause(value){
  closeCameraMenu();
  closeGraphicsMenu();
+ returnAppearanceHome();
  returnControlsHome();
  paused=value;
 
@@ -4490,15 +4704,23 @@ document.getElementById('applyVehicleButton').onclick=()=>{
 // KLAWIATURA
 
 // Przypisanie ma pierwszeństwo, zanim przeglądarka lub gra obsłuży klawisz.
+let hoodView=false;
+let freeView=false,mirrorEnabled=true,freeYaw=0,freePitch=0;const freePos=new THREE.Vector3(),freeKeys=new Set();
+const mirrorCamera=new THREE.PerspectiveCamera(65,3.2,.15,450);
 addEventListener('keydown',e=>{
  if(captureBindingKey(e))return;
- if(e.code==='Digit9'&&gameStarted&&!paused&&!e.target?.closest?.('input,select,textarea')){e.preventDefault();if(!e.repeat){miniMapEnabled=!miniMapEnabled;try{localStorage.setItem('reallyMiniMap',String(miniMapEnabled));}catch{}}return;}
+ if(gameStarted&&!paused&&!e.target?.closest?.('input,select,textarea')){
+ if(e.code==='ShiftRight'){e.preventDefault();if(!e.repeat)mirrorEnabled=!mirrorEnabled;return;}
+ if(e.code==='Digit0'&&!(inCar&&transmissionMode==='manual'&&e.altKey)){e.preventDefault();if(!e.repeat){freeView=!freeView;if(freeView){freePos.copy(camera.position);const d=camera.getWorldDirection(new THREE.Vector3());freeYaw=Math.atan2(-d.x,-d.z);freePitch=Math.asin(d.y);for(const k in keys)keys[k]=false;}else freeKeys.clear();status.textContent=freeView?'FREE CAMERA: WASD, Q/E, mysz, 0 – wyjście':'Kamera normalna';}return;}
+ if(freeView&&['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft'].includes(e.code)){e.preventDefault();freeKeys.add(e.code);return;}}
+
+ if(e.code==='Digit9'&&gameStarted&&!paused&&!e.target?.closest?.('input,select,textarea')){e.preventDefault();if(!e.repeat){if(e.shiftKey){miniMapEnabled=!miniMapEnabled;try{localStorage.setItem('reallyMiniMap',String(miniMapEnabled));}catch{}}else if(inCar||mpRide){hoodView=!hoodView;freeView=false;freeKeys.clear();if(hoodView){firstPerson=false;updateInteriorVisibility();}document.getElementById('cameraMode').textContent=hoodView?'Maska':firstPerson?'Pierwsza osoba':'Trzecia osoba';status.textContent=hoodView?'Kamera z maski':'Kamera normalna';}}return;}
  const action=actions.find(
   ([id])=>bindings[id]===e.code
  )?.[0];
 
  if((!action&&!(paused&&e.code==='Escape'))||!gameStarted)return;
- if(paused&&(showingControlsMenu||showingCameraMenu)&&action!=='pause'&&e.target?.closest?.('input,select,textarea'))return;
+ if(paused&&(showingControlsMenu||showingCameraMenu||showingAppearanceMenu)&&action!=='pause'&&e.target?.closest?.('input,select,textarea'))return;
 
  e.preventDefault();
 
@@ -4508,6 +4730,7 @@ addEventListener('keydown',e=>{
   if(!paused)setPause(true);
   else if(showingCameraMenu)closeCameraMenu();
   else if(showingGraphicsMenu)closeGraphicsMenu();
+  else if(showingAppearanceMenu)closeAppearanceMenu();
   else if(showingControlsMenu)closeControlsMenu();
   else if(showingMapMenu)closeMapMenu();
   else setPause(false);
@@ -4535,6 +4758,7 @@ addEventListener('keydown',e=>{
 });
 
 addEventListener('keyup',e=>{
+ freeKeys.delete(e.code);
  const action=actions.find(
   ([id])=>bindings[id]===e.code
  )?.[0];
@@ -4543,6 +4767,7 @@ addEventListener('keyup',e=>{
 });
 
 addEventListener('blur',()=>{
+ freeKeys.clear();
  for(const key in keys)keys[key]=false;
  draggingCamera=false;
 });
@@ -4580,6 +4805,7 @@ addEventListener('mouseup',e=>{
 
 addEventListener('mousemove',e=>{
  if(paused||!gameStarted)return;
+ if(freeView){freeYaw-=e.movementX*.003;freePitch=THREE.MathUtils.clamp(freePitch-e.movementY*.003,-1.5,1.5);return;}
 
  // Poza autem: patrzenie samą myszką.
 
@@ -4634,7 +4860,7 @@ renderer.domElement.addEventListener('wheel',e=>{
 },{passive:false});
 
 function toggleCamera(){
- firstPerson=!firstPerson;
+ if(hoodView){hoodView=false;firstPerson=true;}else firstPerson=!firstPerson;
 
  updateInteriorVisibility();
 
@@ -4678,7 +4904,12 @@ function steerLimit(physics,speed){return physics.maxSteer;}
 function steeringWheelRotation(steer,physics,speed){
  return -STEERING_WHEEL_RANGE*realClamp(steer/steerLimit(physics,speed),-1,1);
 }
+let lastVehicleBounce=-Infinity;
 function resolveRealCollision(old,oldYaw,step){
+ const proposed=old.clone().add(new THREE.Vector3(step.dx,0,step.dz));
+ for(const peer of [...aiCars,...mpPeers.values()]){const spec=VEHICLES[peer.s?.vehicle];if(!spec||!peer.s.inCar||!peer.root.visible||!vehicleOverlap(proposed,step.yaw,PHYSICS,peer.root.position,peer.root.rotation.y,spec))continue;
+ if(performance.now()-lastVehicleBounce>250){const away=old.clone().sub(peer.root.position);away.y=0;if(away.lengthSq()<.001)away.set(1,0,0);away.normalize();const p=old.clone().addScaledVector(away,.5);const info=validCarPosition(p,oldYaw,carSegment,old.y);if(info){lastVehicleBounce=performance.now();return {position:p,info,yaw:oldYaw,hit:true,blockedX:true,blockedZ:true};}}}
+
  // Pełny krok sprawdzany najpierw. Na ścianie zachowujemy ruch równoległy do niej.
  let full=old.clone().add(new THREE.Vector3(step.dx,0,step.dz));
  let info=validCarPosition(full,step.yaw,carSegment,old.y);
@@ -4964,7 +5195,7 @@ function drawClusterDial(ctx,value,max,major,redline,format){
 }
 function renderDriveCluster(now,ridePeer){
  const passenger=!!ridePeer;
- const show=hudVisible&&gameStarted&&!paused&&(inCar||passenger);
+ const show=hudVisible&&gameStarted&&!paused&&!firstPerson&&!freeView&&(inCar||passenger);
  const wasHidden=driveCluster.hidden;
  driveCluster.hidden=!show;
  if(!show)return;
@@ -5723,7 +5954,7 @@ function animate(now){
  wheelPoll(now);
  processWheelGearActions();
 
- if(!paused&&gameStarted){
+ if(!paused&&gameStarted&&!freeView){
   if(activeVehicle===2){
    c330Hood.rotation.x=THREE.MathUtils.lerp(c330Hood.rotation.x,hoodOpen?-1.10:0,1-Math.exp(-5*dt));
   }
@@ -5752,7 +5983,12 @@ function animate(now){
  const followed=riding?ridePeer.root:inCar?car:player;
  const baseHeading=riding?ridePeer.root.rotation.y:inCar?heading:playerHeading;
 
- if(firstPerson&&vehicleView){
+ if(hoodView&&vehicleView){
+  const tilt=riding?ridePeer.a.map.get(carTilt):carTilt;tilt.updateWorldMatrix(true,false);
+  const eye=tilt.localToWorld(new THREE.Vector3(0,viewPhysics.height*(viewPhysics.height>2?.69:.67),viewPhysics.front*.62));
+  const yaw=followed.rotation.y+headYawOffset(),pitch=headPitchOffset();
+  camera.position.copy(eye);camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))));
+ }else if(firstPerson&&vehicleView){
   const tilt=riding?ridePeer.a.map.get(carTilt):carTilt;
   tilt.updateWorldMatrix(true,false);
   const eye=tilt.localToWorld(new THREE.Vector3(...(riding?mpSeatEye(mpRideSeat,ridePeer.s.vehicle):PHYSICS.eye)).add(new THREE.Vector3(cameraSettings.side,cameraSettings.height,-cameraSettings.forward)));
@@ -5850,12 +6086,17 @@ function animate(now){
   );
  }
 
+ hydroReach.visible=false;for(let i=4;i<8;i++)hands.children[i].visible=true;
  if(activeVehicle===5&&realState){
   const g=realGear;const x=g===-1?-.30:g===0?0:g<=2?-.23:g<=4?0:.23;
   const z=g===0?0:g===-1?-.25:g%2?-.25:.25;
   driftShifter.rotation.z+=(x-driftShifter.rotation.z)*.22;
   driftShifter.rotation.x+=(z-driftShifter.rotation.x)*.22;
   driftHydro.rotation.x+=(realState.handbrake*.65-driftHydro.rotation.x)*.25;
+  if(inCar&&realState.handbrake>.08){hydroReach.visible=true;for(let i=4;i<8;i++)hands.children[i].visible=false;
+   const shoulder=new THREE.Vector3(-.29,1.30,.16),elbow=new THREE.Vector3(-.12,.96,.04),grip=new THREE.Vector3(0,.35,0).applyEuler(driftHydro.rotation).add(driftHydro.position);
+   hydroSegment(hydroArm,shoulder,elbow);hydroSegment(hydroForearm,elbow,grip);hydroHand.position.copy(grip);
+  }
  }
  cockpitRender(now,ridePeer);
  renderDriveCluster(now,ridePeer);
@@ -5885,7 +6126,10 @@ function animate(now){
  try{audioUpdate(now,ridePeer,surfaceInfo);}catch(e){console.warn("Dźwięk REALLY:",e);audioShutdown();audioStatusEl.textContent="Dźwięk niedostępny. Gra działa dalej.";}
  realisticLightingAt(followed.position);
  updateMiniMap(now);
+ if(freeView&&gameStarted){const f=new THREE.Vector3(-Math.sin(freeYaw),0,-Math.cos(freeYaw)),r=new THREE.Vector3(Math.cos(freeYaw),0,-Math.sin(freeYaw));const v=dt*(freeKeys.has('ShiftLeft')?45:15);if(!paused){freePos.addScaledVector(f,v*((freeKeys.has('KeyW')?1:0)-(freeKeys.has('KeyS')?1:0)));freePos.addScaledVector(r,v*((freeKeys.has('KeyD')?1:0)-(freeKeys.has('KeyA')?1:0)));freePos.y+=v*((freeKeys.has('KeyE')?1:0)-(freeKeys.has('KeyQ')?1:0));}camera.position.copy(freePos);camera.rotation.set(freePitch,freeYaw,0,'YXZ');}
  renderer.render(scene,camera);
+ if(gameStarted&&!paused&&vehicleView&&mirrorEnabled&&!freeView){const w=Math.min(360,innerWidth*.35),h=w/3.2,x=(innerWidth-w)/2,y=innerHeight-h-12;const yaw=followed.rotation.y;mirrorCamera.position.copy(followed.position).add(new THREE.Vector3(Math.sin(yaw)*2.8,viewPhysics.height*.85,Math.cos(yaw)*2.8));mirrorCamera.lookAt(mirrorCamera.position.clone().add(new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw))));renderer.setScissorTest(true);renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);renderer.clearDepth();renderer.render(scene,mirrorCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);}
+
 }
 
 // ZMIANA ROZMIARU
@@ -6020,7 +6264,11 @@ function mpClone(source){
   map.set(a,b);
   if(a.material===clothesMat||a.material===sleeveMat){
    b.material=a.material.clone();materials.push(b.material);
+  }else if(defaultPaints.has(a.material)){
+   // Inni gracze i AI zachowują własne fabryczne lakiery.
+   b.material=defaultPaints.get(a.material).remote;
   }
+  if(a===driverHelmet.root||a===walkingHelmet.root)b.visible=false;
   for(let i=0;i<a.children.length;i++)pair(a.children[i],b.children[i]);
  }
  pair(source,copy);return {copy,map,materials};
@@ -6049,10 +6297,16 @@ function mpPassengerAvatar(seat){
 }
 function mpShowSeat(avatar,seat,vehicle,skin,visible,own=false){
  avatar.copy.position.set(...mpSeatPose(seat,vehicle));avatar.copy.visible=visible;
- avatar.map.get(head).visible=!(own&&firstPerson);avatar.map.get(hair).visible=!(own&&firstPerson);
- if(visible&&avatar.lastSkin!==skin){
-  for(const mat of avatar.materials)mat.color.setHex(skinColors[skin]);
-  avatar.lastSkin=skin;
+ const helmet=own&&appearance.helmet!=='none';
+ const hide=own&&firstPerson;
+ avatar.map.get(head).visible=!hide;avatar.map.get(hair).visible=!hide&&!helmet;
+ avatar.map.get(driverHelmet.root).visible=visible&&helmet&&!hide;
+ avatar.map.get(driverHelmet.open).visible=appearance.helmet==='open';
+ avatar.map.get(driverHelmet.full).visible=appearance.helmet==='full';
+ const color=own&&appearance.outfit?parseInt(appearance.outfit.slice(1),16):skinColors[skin];
+ if(visible&&avatar.lastSkin!==color){
+  for(const mat of avatar.materials)mat.color.setHex(color);
+  avatar.lastSkin=color;
  }
 }
 function mpPeer(s){
@@ -6355,7 +6609,7 @@ addEventListener('pagehide',()=>{
 wheelRenderBindings();
 transmissionUI();
 renderBindings();
-changeSkin(0);
+appearanceInit();
 cockpitSetup();
 activateVehicle(0);
 buildMap(0);
