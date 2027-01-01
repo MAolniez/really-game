@@ -39,7 +39,7 @@ This work is based on "2027 Audi RS5 Avant" (https://sketchfab.com/3d-models/202
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REALLY V19.4.3 · DRIVE PLUS</title>
+<title>REALLY V19.4.4 · DRIVE PLUS</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif}
@@ -259,7 +259,7 @@ body.hud-hidden #hud,body.hud-hidden #driveCluster,body.hud-hidden #paceNote,bod
 <body>
 
 <div id="hud">
-<strong>REALLY · V19.4.3</strong><br>
+<strong>REALLY · V19.4.4</strong><br>
 <span id="clutchHud">Sprzęgło: 0%</span><span id="engineHud"></span><br>
 Punkty driftu: <span id="score">0</span><br>
 Kąt poślizgu: <span id="angle">0</span>°<br>
@@ -300,7 +300,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
 <div id="headNotice" role="status" style="position:fixed;top:75px;left:50%;transform:translateX(-50%);z-index:60;background:#18242e;padding:10px;border-radius:8px;display:none;pointer-events:none"></div><div id="status">Ładowanie grafiki 3D...</div>
 
 <div id="startScreen">
- <h1>WITAJ W REALLY V19.4.3</h1>
+ <h1>WITAJ W REALLY V19.4.4</h1>
  <p class="subtitle">Wybierz mapę, pojazd i wygląd swojej postaci</p>
 
  <div class="startPanels">
@@ -409,6 +409,8 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
   <div class="startPanel mpPanel">
    <h2>MULTIPLAYER</h2>
    <p>Utwórz prywatny pokój lub dołącz po kodzie. Do 30 graczy na tej samej mapie.</p>
+   <label for="mpServerUrl" style="display:block;margin:10px 0 6px;font-size:13px">Adres serwera (opcjonalny)</label>
+   <input id="mpServerUrl" type="url" autocomplete="off" placeholder="Domyślnie: adres tej gry" style="width:100%;padding:10px;border:1px solid #ffffff40;border-radius:8px;background:#141d25;color:white;margin-bottom:12px">
    <div class="mpControls">
     <button id="mpCreate" type="button">UTWÓRZ POKÓJ</button>
     <input id="mpCode" type="text" maxlength="6" placeholder="KOD POKOJU" aria-label="Kod pokoju" autocomplete="off">
@@ -8732,17 +8734,34 @@ const mpHud=document.getElementById('multiplayerHud');
 const mpMessage=document.getElementById('mpMessage');
 let localPassengers=[];
 function mpAngle(a,b,t){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
-let attempt=0,socket=null,opening=null,seq=0;
-const pending=new Map(), PROTOCOL=18, GAME_BUILD="19.4.3-optimized", NET_TICK=40, RECONNECT_WINDOW=45000;
+let attempt=0,socket=null,opening=null,seq=0,netGeneration=0,healthAbort=null;
+const mpServerInput=document.getElementById('mpServerUrl');
+try{mpServerInput.value=localStorage.getItem('really-mp-server')||'';}catch{}
+mpServerInput.addEventListener('change',()=>{
+ if(!mp){netClose();try{localStorage.setItem('really-mp-server',mpServerInput.value.trim());}catch{}}
+});
+let mpPlowEpoch=-1,mpPlowSeen=0;
+function mpReceivePlow(data){
+ if(!Number.isSafeInteger(data.plowEpoch))return;
+ if(mpPlowEpoch!==data.plowEpoch){
+  if(mpPlowEpoch!==-1){plowedCells.clear();plowLast=null;}
+  mpPlowEpoch=data.plowEpoch;mpPlowSeen=0;
+ }
+ for(const a of data.plowed||[]){
+  if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0])||a[0]<=mpPlowSeen)continue;
+  plowStamp(a[1],a[2],0,a[3],a[4]);mpPlowSeen=a[0];
+ }
+}
+const pending=new Map(), PROTOCOL=18, GAME_BUILD="19.4.4-multiplayer-weather", NET_TICK=40, RECONNECT_WINDOW=45000;
 let mpRecovery=null,mpRecoverAfter=0,mpRecoverTries=0,mpRecoverBusy=false;
 let mpSendSeq=0,mpResetRevision=0,mpRideRevision=0,mpLastTick=-1,mpLastSnapshot=0;
 let mpClock=null,mpClockSamples=[],mpDelay=90,mpRenderTime=null,mpRtt=null,mpJitter=0,mpPrevOffset=null;
 function resetNetTiming(resume=false){
- if(!resume){mpSendSeq=0;mpRideRevision=0;}mpRideSeat=null;mpRequestedSeat=null;mpLastTick=-1;mpLastSnapshot=performance.now();
+ if(!resume){mpSendSeq=0;mpRideRevision=0;mpPlowEpoch=-1;mpPlowSeen=0;}mpRideSeat=null;mpRequestedSeat=null;mpLastTick=-1;mpLastSnapshot=performance.now();
  mpClock=null;mpClockSamples=[];mpDelay=90;mpRenderTime=null;mpRtt=null;mpJitter=0;mpPrevOffset=null;
 }
 function netClose(voluntary=false){
- const old=socket;socket=null;opening=null;
+ const old=socket;socket=null;opening=null;netGeneration++;if(healthAbort){healthAbort.abort();healthAbort=null;}
  if(old)try{
   if(voluntary&&old.readyState===WebSocket.OPEN)old.send(JSON.stringify({protocol:PROTOCOL,build:GAME_BUILD,action:'leave',req:++seq}));
   old.close();
@@ -8752,39 +8771,73 @@ function netClose(voluntary=false){
 }
 function setConnecting(value){
  mpConnecting=value;playButton.disabled=value;
- for(const id of ['mpCreate','mpJoin','mpRefresh'])document.getElementById(id).disabled=value;
+ for(const id of ['mpCreate','mpJoin','mpRefresh','mpServerUrl'])document.getElementById(id).disabled=value;
 }
 function cancelAttempt(){
  attempt++;netClose(true);setConnecting(false);mpMessage.textContent='Anulowano.';
 }
 function beginAttempt(){cancelAttempt();setConnecting(true);return {id:attempt};}
+function mpServerOrigin(){
+ const raw=(mp?.serverOrigin||mpServerInput.value.trim()||location.origin);
+ let url;
+ try{url=new URL(raw);}catch{throw Error('Podaj pełny adres serwera REALLY, np. https://twoja-gra.onrender.com');}
+ if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error('Podaj adres HTTP lub HTTPS serwera, nie adres pliku.');
+ if(location.protocol==='https:'&&url.protocol!=='https:')throw Error('Gra przez HTTPS wymaga serwera HTTPS.');
+ return url.origin;
+}
+async function mpCheckServer(origin,generation){
+ const controller=new AbortController();healthAbort=controller;
+ const timer=setTimeout(()=>controller.abort(),mpRecovery?7000:75000);
+ if(!mp)mpMessage.textContent='Sprawdzam serwer… Jeśli Render usnął, uruchomienie może chwilę potrwać.';
+ try{
+  const response=await fetch(origin+'/health',{cache:'no-store',signal:controller.signal,credentials:'omit'});
+  if(generation!==netGeneration)throw Error('Anulowano');
+  if(!response.ok)throw Error('Serwer HTTP '+response.status+'. Sprawdź adres Render i uruchomienie server.js.');
+  let info;
+  try{info=await response.json();}catch{throw Error('To nie jest serwer REALLY. Podaj adres działającej usługi Render.');}
+  if(info.protocol!==PROTOCOL||info.build!==GAME_BUILD)throw Error('Niezgodna wersja serwera ('+(info.version||'nieznana')+'). Wgraj oba pliki REALLY V19.4.4 i wykonaj Deploy latest commit.');
+ }catch(e){
+  if(generation!==netGeneration)throw Error('Anulowano');
+  if(e.name==='AbortError')throw Error('Serwer nie odpowiada w wyznaczonym czasie. Sprawdź stan usługi Render.');
+  if(e instanceof TypeError)throw Error('Nie można połączyć się z serwerem HTTP. Sprawdź adres, internet i stan usługi Render.');
+  throw e;
+ }finally{clearTimeout(timer);if(healthAbort===controller)healthAbort=null;}
+}
 function openSocket(){
  if(socket?.readyState===WebSocket.OPEN)return Promise.resolve(socket);
  if(opening)return opening;
- if(!/^https?:$/.test(location.protocol))return Promise.reject(Error('Otwórz grę przez adres serwera, nie jako plik z dysku.'));
- const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
- socket=ws;
- opening=new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>{if(socket===ws){socket=null;opening=null;}ws.close();reject(Error('Serwer nie odpowiada'));},10000);
-  ws.onopen=()=>{clearTimeout(timer);if(socket!==ws){ws.close();reject(Error('Anulowano'));return;}opening=null;resolve(ws);};
-  ws.onerror=()=>{clearTimeout(timer);reject(Error('Brak połączenia z serwerem'));try{ws.close();}catch{}};
-
-  ws.onclose=()=>{
-   clearTimeout(timer);reject(Error('Połączenie zamknięte'));
-   if(socket!==ws)return;
-   socket=null;opening=null;
-   for(const v of pending.values()){clearTimeout(v.timer);v.reject(Error('Pokój wygasł'));}
-   pending.clear();
-  };
-  ws.onmessage=e=>{
-   if(socket!==ws)return;
-   let d;try{d=JSON.parse(e.data);}catch{return;}
-   if(d.kind==='snapshot'){mpOnSnapshot(d);return;}
-   const v=pending.get(d.req);if(!v)return;pending.delete(d.req);clearTimeout(v.timer);
-   d.error?v.reject(Error(d.error)):v.resolve(d.result);
-  };
- });
- return opening;
+ const generation=netGeneration;
+ const task=(async()=>{
+  const origin=mpServerOrigin();
+  await mpCheckServer(origin,generation);
+  if(generation!==netGeneration)throw Error('Anulowano');
+  if(!mp)mpMessage.textContent='Serwer działa. Łączenie WebSocket…';
+  const url=new URL('/ws',origin);url.protocol=url.protocol==='https:'?'wss:':'ws:';
+  return await new Promise((resolve,reject)=>{
+   const ws=new WebSocket(url.href);socket=ws;
+   const timer=setTimeout(()=>{if(socket===ws){socket=null;}reject(Error('Serwer HTTP działa, ale WebSocket nie odpowiada. Sprawdź usługę Node.js na Render.'));try{ws.close();}catch{}},mpRecovery?7000:20000);
+   ws.onopen=()=>{clearTimeout(timer);if(socket!==ws||generation!==netGeneration){ws.close();reject(Error('Anulowano'));return;}resolve(ws);};
+   ws.onerror=()=>{clearTimeout(timer);reject(Error('Nie udało się otworzyć WebSocket /ws. Sprawdź serwer Node.js.'));try{ws.close();}catch{}};
+   ws.onclose=()=>{
+    clearTimeout(timer);reject(Error('Połączenie WebSocket zamknięte'));
+    if(socket!==ws)return;
+    socket=null;
+    for(const v of pending.values()){clearTimeout(v.timer);v.reject(Error('Połączenie z pokojem zostało przerwane'));}
+    pending.clear();
+   };
+   ws.onmessage=e=>{
+    if(socket!==ws)return;
+    let d;try{d=JSON.parse(e.data);}catch{return;}
+    if(!d||typeof d!=='object')return;
+    if(d.kind==='snapshot'){try{mpOnSnapshot(d);}catch(error){console.error('REALLY snapshot:',error);}return;}
+    const v=pending.get(d.req);if(!v)return;pending.delete(d.req);clearTimeout(v.timer);
+    d.error?v.reject(Error(d.error)):v.resolve(d.result);
+   };
+  });
+ })();
+ opening=task;
+ task.finally(()=>{if(opening===task)opening=null;}).catch(()=>{});
+ return task;
 }
 async function mpRequest(action,data={}){
  if(action==='leave'){netClose(true);return {};}
@@ -8792,7 +8845,7 @@ async function mpRequest(action,data={}){
  if(ws!==socket||ws.readyState!==WebSocket.OPEN)throw Error('Anulowano');
  const req=++seq;
  return new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>{pending.delete(req);reject(Error('Serwer nie odpowiada'));},6000);
+  const timer=setTimeout(()=>{pending.delete(req);reject(Error('Serwer nie odpowiedział na operację '+action+'. Sprawdź logi i wersję serwera.'));},15000);
   pending.set(req,{resolve,reject,timer});
   try {ws.send(JSON.stringify({protocol:PROTOCOL,build:GAME_BUILD,req,action,...data,nick:playerProfile.nick,
    public:document.getElementById('mpPublic').checked,limit:Number(document.getElementById('mpLimit').value)}));}
@@ -9106,23 +9159,23 @@ async function mpConnect(action){
  mpMessage.textContent='Łączenie…';
  try{
   const data=await mpRequest(action,{map:chosenStartMap,code:document.getElementById('mpCode').value.trim().toUpperCase()});if(a.id!==attempt)return;
-  if(data.protocol!==PROTOCOL||data.build!==GAME_BUILD)throw Error('Serwer jest niezgodny. Wgraj server_V19_4_1.txt do server.js i wykonaj Deploy latest commit.');
+  if(!data||data.protocol!==PROTOCOL||data.build!==GAME_BUILD)throw Error('Serwer jest niezgodny. Wgraj server_V19_4_4.txt do server.js i wykonaj Deploy latest commit.');
   resetNetTiming();mpRecovery=null;mpRecoverTries=0;mpRecoverBusy=false;
-  mp=data;mp.isHost=action==='create';mp.envHost=data.envOwner===data.id;aiRemote=[];if(!mp.isHost){aiEnabled=false;aiClear();}document.getElementById("aiToggle").disabled=!mp.isHost;aiCount.disabled=!mp.isHost;mpNext=0;chosenStartMap=data.map;
+  const origin=mpServerOrigin();mp=data;mp.serverOrigin=origin;mp.isHost=data.envOwner===data.id;mp.envHost=mp.isHost;aiRemote=[];if(!mp.isHost){aiEnabled=false;aiClear();}document.getElementById("aiToggle").disabled=!mp.isHost;aiCount.disabled=!mp.isHost;mpNext=0;chosenStartMap=data.map;
   startGame();
   if(!gameStarted){mpLeave();throw new Error('Nie udało się uruchomić mapy.');}
   drivePlusReceiveEnvironment(data);
- for(const a of data.plowed||[]){if(Array.isArray(a)&&a.length===4)plowStamp(a[0],a[1],0,a[2],a[3]);}
+ mpReceivePlow(data);
   mpMessage.textContent='Pokój '+data.code;
   mpHud.hidden=false;mpHud.textContent='POKÓJ '+data.code+' · Gracze: 1/'+(data.limit||8);
   status.textContent='Pokój '+data.code+' — podaj kod znajomemu.';
   mpSync();
- }catch(e){if(a.id!==attempt)return;netClose(true);mpMessage.textContent=e.name==='AbortError'?'Serwer nie odpowiada.':e.message;}
+ }catch(e){if(a.id!==attempt)return;mp=null;netClose(true);mpMessage.textContent=e.message||'Nie udało się połączyć z serwerem.';}
  finally{if(a.id===attempt)setConnecting(false);}
 }
 function mpLeave(){
  if(!mp)return;
- const prev=mp;mp=null;aiRemote=[];stageResults=[];document.getElementById("aiToggle").disabled=false;aiCount.disabled=false;mpRecovery=null;mpRecoverBusy=false;mpRecoverTries=0;attempt++;setConnecting(false);rallyPostPending.clear();
+ const prev=mp;mp=null;dpWeatherPending=null;aiRemote=[];stageResults=[];document.getElementById("aiToggle").disabled=false;aiCount.disabled=false;mpRecovery=null;mpRecoverBusy=false;mpRecoverTries=0;attempt++;setConnecting(false);rallyPostPending.clear();
  if(mpRide)mpExitRide();
  mpRequestedRide=null;mpRide=null;mpRequestedSeat=null;mpRideSeat=null;
  for(const p of mpPeers.values())mpRemove(p);mpPeers.clear();
@@ -9138,7 +9191,7 @@ function mpOnSnapshot(data){
   for(const p of mpPeers.values())p.history=[];
  }
  drivePlusReceiveEnvironment(data);
- for(const a of data.plowed||[]){if(Array.isArray(a)&&a.length===4)plowStamp(a[0],a[1],0,a[2],a[3]);}
+ mpReceivePlow(data);
  receiveBrokenRallyPosts(data.brokenPosts,mpLastTick<0);
  stageResults=Array.isArray(data.stageResults)?data.stageResults.filter(r=>typeof r.nick==="string"&&Number.isFinite(r.total)).slice(0,30):[];
  mpLastTick=data.tick;mpLastSnapshot=now;
@@ -9189,7 +9242,7 @@ async function mpReconnect(){
   if(data.protocol!==PROTOCOL||data.build!==GAME_BUILD||data.id!==prev.id||data.code!==prev.code)throw Error('Sesja wygasła.');
   mpSendSeq=Math.max(mpSendSeq,data.lastSeq??-1);
   mpRideRevision=Math.max(mpRideRevision,data.rideRev??-1)+1;
-  resetNetTiming(true);mpRecovery=null;drivePlusReceiveEnvironment(data);dpRefreshMenu();
+  resetNetTiming(true);mpRecovery=null;drivePlusReceiveEnvironment(data);mpReceivePlow(data);dpRefreshMenu();
   mpNext=0;mpRecoverBusy=false;
   delete mp.lastEcho;
   status.textContent='Połączono ponownie z pokojem '+mp.code+'.';
@@ -9285,7 +9338,7 @@ function mpAnimate(dt){
 }
 
 document.getElementById('mpCancel').onclick=cancelAttempt;
-document.getElementById('mpRefresh').onclick=async()=>{if(mpConnecting||gameStarted)return;const started=attempt;try{const rooms=await mpRequest('list');if(started!==attempt||gameStarted)return;const box=document.getElementById('mpRooms');box.replaceChildren();for(const r of rooms){const b=document.createElement('button');b.textContent=r.code+' · '+mapNames[r.map]+' · '+r.count+'/'+r.limit+((r.reserved??r.count)>r.count?' · miejsce zarezerwowane: '+(r.reserved-r.count):'');b.onclick=()=>{document.getElementById('mpCode').value=r.code;mpConnect('join');};box.append(b);}if(!rooms.length)box.textContent='Brak publicznych pokoi.';}catch(e){if(started===attempt)mpMessage.textContent=e.message;}};
+document.getElementById('mpRefresh').onclick=async()=>{if(mpConnecting||gameStarted)return;const started=attempt;try{const rooms=await mpRequest('list');if(started!==attempt||gameStarted)return;const box=document.getElementById('mpRooms');box.replaceChildren();for(const r of rooms){const b=document.createElement('button');b.textContent=r.code+' · '+mapNames[r.map]+' · '+r.count+'/'+r.limit+((r.reserved??r.count)>r.count?' · miejsce zarezerwowane: '+(r.reserved-r.count):'');b.onclick=()=>{document.getElementById('mpCode').value=r.code;mpConnect('join');};box.append(b);}if(!rooms.length)box.textContent='Brak publicznych pokoi.';mpMessage.textContent='Połączono z serwerem.';}catch(e){if(started===attempt)mpMessage.textContent=e.message;}};
 document.getElementById('mpCreate').onclick=()=>mpConnect('create');
 document.getElementById('mpJoin').onclick=()=>mpConnect('join');
 document.getElementById('mpCode').addEventListener('keydown',e=>{if(e.key==='Enter')mpConnect('join');});
@@ -9326,16 +9379,20 @@ function dpSave(){try{localStorage.setItem(DP_KEY,JSON.stringify({settings:drive
 addEventListener('pagehide',dpSave);
 dp('keyboardDriftAssist').checked=drivePlusSettings.keyboardDrift;
 dp('keyboardDriftAssist').onchange=e=>{drivePlusSettings.keyboardDrift=e.target.checked;dpSave();};
-let dpWeatherPending=false;
+let dpWeatherPending=null;
 function drivePlusCanSetEnv(){return !mp||mp.envHost===true&&!mpRecovery;}
 function drivePlusReceiveEnvironment(data){
  if(!mp)return;
+ if(Number.isSafeInteger(data.envRevision)&&Number.isSafeInteger(mp.envRevision)&&data.envRevision<mp.envRevision)return;
+ if(Number.isSafeInteger(data.envRevision))mp.envRevision=data.envRevision;
  const owner=data.envOwner===mp.id,changed=mp.envHost!==owner;
  mp.envHost=owner;
+ if(mp.isHost!==owner){mp.isHost=owner;document.getElementById('aiToggle').disabled=!owner;aiCount.disabled=!owner;}
  if(data.environment){
   const next=dpCleanEnv(data.environment),different=next.time!==drivePlusEnv.time||next.weather!==drivePlusEnv.weather;
   Object.assign(drivePlusEnv,next);
   weatherSnowDepth=next.snowDepth;weatherSnowSeconds=next.snowSeconds;
+  if(different){dpEnvKey='';dpApplyEnvironment();}
   if(changed||different)dpRefreshMenu();
  }else if(changed)dpRefreshMenu();
 }
@@ -9348,12 +9405,16 @@ async function dpChangeEnvironment(time,weather){
   Object.assign(e,next,wet);weatherSnowDepth=e.snowDepth;weatherSnowSeconds=e.snowSeconds;
   dpSave();dpEnvKey='';dpRefreshMenu();return;
  }
- const session=mp;dpWeatherPending=true;dpRefreshMenu();
+ const session=mp,pendingChange={time,weather};dpWeatherPending=pendingChange;dpRefreshMenu();
  try{
-  await mpRequest('environment',{time,weather});
-  if(mp===session)headNotice('Pogoda ustawiona dla całego pokoju.');
+  const result=await mpRequest('environment',{time,weather});
+  if(mp===session){
+   if(!result?.environment)throw Error('Brak potwierdzenia pogody z serwera.');
+   drivePlusReceiveEnvironment(result);
+   headNotice('Pogoda ustawiona dla całego pokoju.');
+  }
  }catch(e){if(mp===session)headNotice('Nie zmieniono pogody: '+e.message);}
- finally{dpWeatherPending=false;dpRefreshMenu();}
+ finally{if(dpWeatherPending===pendingChange){dpWeatherPending=null;dpRefreshMenu();}}
 }
 function dpSetEnvironment(){dpChangeEnvironment(dp('dpTime').value,dp('dpWeather').value);}
 dp('dpTime').onchange=dpSetEnvironment;dp('dpWeather').onchange=dpSetEnvironment;
@@ -9370,7 +9431,7 @@ dp('dpTripReset').onclick=()=>{dpStats.trip=0;dpRefreshMenu();dpSave();};
 dp('dpPhoto').onclick=()=>{dpPhotoPending=true;setPause(false);};
 for(const [id,action] of [['dpLights','lights'],['dpHigh','highBeam'],['dpLeft','indicatorLeft'],['dpRight','indicatorRight'],['dpHazard','hazard']])dp(id).onclick=()=>drivePlusAction(action);
 function dpRefreshMenu(){
- dp('dpTime').value=drivePlusEnv.time;dp('dpWeather').value=drivePlusEnv.weather;
+ dp('dpTime').value=dpWeatherPending?.time??drivePlusEnv.time;dp('dpWeather').value=dpWeatherPending?.weather??drivePlusEnv.weather;
  dp('dpTime').disabled=dp('dpWeather').disabled=!drivePlusCanSetEnv()||dpWeatherPending;
  dp('dpEnvironmentHint').textContent=dpWeatherPending?'Zapisywanie na serwerze…':!mp?'Pogoda w trybie offline.':drivePlusCanSetEnv()?'HOST · pogoda i czas śniegu synchronizowane przez serwer.':'Tylko host może zmieniać pogodę i porę dnia.';
  dp('dpFuelOptions').hidden=!fuelAvailable();dp('dpFuelEnabled').checked=drivePlusSettings.fuelEnabled;dp('dpLimiter').checked=drivePlusSettings.limiter;dp('dpLimit').value=drivePlusSettings.limit;dp('dpZoom').value=String(drivePlusSettings.zoom);
