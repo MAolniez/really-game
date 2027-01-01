@@ -1,18 +1,19 @@
 'use strict';
-// REALLY V19.4.3 – synchronizacja 25 Hz, rezerwacja sesji i powrót po rozłączeniu.
+// REALLY V19.4.4 – synchronizacja 25 Hz, rezerwacja sesji i powrót po rozłączeniu.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const rooms = new Map();
-const PROTOCOL = 18, GAME_BUILD = "19.4.3-optimized", TICK = 40, SESSION_TTL = 45000;
+const PROTOCOL = 18, GAME_BUILD = "19.4.4-multiplayer-weather", TICK = 40, SESSION_TTL = 45000;
 const server = http.createServer((req, res) => {
   const url = (req.url || '').split('?')[0];
   if (url === '/health') {
     res.setHeader('Content-Type','application/json; charset=utf-8');
     res.setHeader('Cache-Control','no-store');
-    return res.end(JSON.stringify({version:'V19.4.3',protocol:PROTOCOL,build:GAME_BUILD,audiModel:fs.existsSync(path.join(__dirname,'Audi_RS5_Avant.glb'))}));
+    res.setHeader('Access-Control-Allow-Origin','*');
+    return res.end(JSON.stringify({version:'V19.4.4',protocol:PROTOCOL,build:GAME_BUILD,audiModel:fs.existsSync(path.join(__dirname,'Audi_RS5_Avant.glb'))}));
   }
   if (url === '/Audi_RS5_Avant.glb') {
     const file=path.join(__dirname,'Audi_RS5_Avant.glb');
@@ -43,8 +44,8 @@ const vec = (v, n, max=1000) => Array.isArray(v) && v.length === n && v.every(x 
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const finite = v => typeof v === 'number' && Number.isFinite(v);
 function send(ws, data, snapshot=false) {
-  if (!ws || ws.readyState !== 1 || (snapshot && ws.bufferedAmount > 64000)) return;
-  try { ws.send(JSON.stringify(data)); } catch (_) { ws.terminate(); }
+  if (!ws || ws.readyState !== 1 || (snapshot && ws.bufferedAmount > 64000)) return false;
+  try { ws.send(JSON.stringify(data)); return true; } catch (_) { ws.terminate();return false; }
 }
 function releaseSeats(room,p) {
   p.ride=null;p.rideSeat=null;
@@ -78,7 +79,7 @@ function publicInfo(room){
 }
 function receipt(room,p){
  advanceRoomWeather(room,Date.now());ensureEnvOwner(room);
- return {protocol:PROTOCOL,build:GAME_BUILD,code:room.code,map:room.map,id:p.id,slot:p.slot,token:p.token,limit:room.limit,lastSeq:p.seq,rideRev:p.rideRev,environment:room.environment,envOwner:room.envOwner};
+ return {protocol:PROTOCOL,build:GAME_BUILD,code:room.code,map:room.map,id:p.id,slot:p.slot,token:p.token,limit:room.limit,lastSeq:p.seq,rideRev:p.rideRev,environment:room.environment,envOwner:room.envOwner,envRevision:room.envRevision,plowEpoch:room.plowEpoch};
 }
 function cleanLook(a){
  a=a&&typeof a==='object'?a:{};
@@ -137,12 +138,16 @@ function advanceRoomWeather(room,now){
  const e=room.environment;
  const next=weatherSnowAdvance(e.snowDepth,e.snowSeconds,e.snowFade,e.rainFade,e.weather,dt);
  const wet=rainPuddleAdvance(e.rainSeconds,e.puddleLevel,e.rainFade,e.weather,dt);
- Object.assign(e,next,wet);if(e.snowDepth<.008)room.plowed=[];
+ Object.assign(e,next,wet);
+ if(e.snowDepth<.008&&room.plowed.length){
+  room.plowed=[];room.plowEpoch++;room.plowSeq=0;
+  for(const p of room.players.values()){p.plowSent=0;p.plowLast=null;}
+ }
 }
 function changeRoomWeather(room,time,weather,now){
  if(!['day','sunset','night'].includes(time)||!['clear','rain','fog','snow'].includes(weather))return false;
  advanceRoomWeather(room,now);
- Object.assign(room.environment,{time,weather});
+ Object.assign(room.environment,{time,weather});room.envRevision++;
  advanceRoomWeather(room,now);
  return true;
 }
@@ -210,7 +215,7 @@ function updateState(ws,d,now) {
   if(s.plow&&s.inCar&&s.speed>.2&&room.environment.snowDepth>=.008){
     const yaw=s.car[3],x=s.car[0]-3*Math.sin(yaw),z=s.car[2]-3*Math.cos(yaw);
     if(!p.plowLast||Math.hypot(x-p.plowLast[0],z-p.plowLast[1])>=.45){
-      p.plowLast=[x,z];room.plowed??=[];room.plowed.push([x,z,yaw,room.environment.snowDepth]);if(room.plowed.length>1000)room.plowed.shift();
+      p.plowLast=[x,z];room.plowed.push([++room.plowSeq,x,z,yaw,room.environment.snowDepth]);if(room.plowed.length>1000)room.plowed.shift();
     }
   }else p.plowLast=null;
   p.seq=d.seq; p.lastStateAt=now; p.echo=d.sentAt; p.state=s;
@@ -252,7 +257,7 @@ wss.on('connection',ws=>{
     if (!d || typeof d!=='object') return;
     if (d.action==='state') {if(d.protocol===PROTOCOL&&d.build===GAME_BUILD)updateState(ws,d,Date.now());return;}
     const reply=(result,error)=>send(ws,{req:d.req,result,error});
-    if (d.protocol!==PROTOCOL||d.build!==GAME_BUILD) return reply(null,'Nieaktualna wersja gry. Wgraj oba pliki REALLY V19.4.3 i odśwież (Ctrl+F5) na obu komputerach.');
+    if (d.protocol!==PROTOCOL||d.build!==GAME_BUILD) return reply(null,'Nieaktualna wersja gry. Wgraj oba pliki REALLY V19.4.4 i odśwież (Ctrl+F5) na obu komputerach.');
     if(d.action==='list'){
       for(const r of rooms.values())prune(r,Date.now());
       return reply([...rooms.values()].filter(r=>r.public&&[...r.players.values()].some(p=>p.ws)).map(publicInfo));
@@ -266,7 +271,7 @@ wss.on('connection',ws=>{
       // Jeśli stary transport jeszcze nie zauważył awarii, odłącz go przed przejęciem sesji.
       if(p.ws&&p.ws!==ws){const old=p.ws;old.room=null;old.terminate();}
       releaseSeats(room,p);
-      ws.id=p.id;ws.room=room;p.ws=ws;p.disconnectedAt=null;p.state=null;p.echo=null;p.lastStateAt=0;
+      ws.id=p.id;ws.room=room;p.ws=ws;p.disconnectedAt=null;p.state=null;p.echo=null;p.lastStateAt=0;p.plowSent=0;p.plowLast=null;
       return reply(receipt(room,p));
     }
     if (d.action==='create'||d.action==='join') {
@@ -282,7 +287,7 @@ wss.on('connection',ws=>{
       if (d.action==='create') {
         let code;
         do {code=crypto.randomBytes(3).toString('hex').toUpperCase();} while (rooms.has(code));
-        r={code,map:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(d.map)?d.map:0,limit:d.limit===30?30:8,public:d.public===true,players:new Map(),tick:0,brokenPosts:new Map(),stageResults:new Map(),environment:{time:"day",weather:"clear",snowDepth:0,snowSeconds:0,snowFade:0,rainFade:0,rainSeconds:0,puddleLevel:0},envOwner:null,environmentAt:Date.now()};
+        r={code,map:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(d.map)?d.map:0,limit:d.limit===30?30:8,public:d.public===true,players:new Map(),tick:0,brokenPosts:new Map(),stageResults:new Map(),environment:{time:"day",weather:"clear",snowDepth:0,snowSeconds:0,snowFade:0,rainFade:0,rainSeconds:0,puddleLevel:0},envOwner:null,envRevision:0,plowEpoch:0,plowSeq:0,plowed:[],environmentAt:Date.now()};
         rooms.set(code,r);
       }
       let slot=1;
@@ -291,7 +296,7 @@ wss.on('connection',ws=>{
       const nick=String(d.nick||'Player').replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,20)||'Player';
       // Nowa sesja ma osobny, prywatny token; ID widoczne na mapie nie wystarcza do wznowienia.
       ws.id=crypto.randomUUID();
-      const p={ws,id:ws.id,token:crypto.randomBytes(24).toString('hex'),slot,nick,state:null,ride:null,rideSeat:null,rideRev:-1,seq:-1,lastStateAt:0,echo:null,disconnectedAt:null};
+      const p={ws,id:ws.id,token:crypto.randomBytes(24).toString('hex'),slot,nick,state:null,ride:null,rideSeat:null,rideRev:-1,seq:-1,lastStateAt:0,echo:null,disconnectedAt:null,plowSent:0,plowLast:null};
       r.players.set(ws.id,p);
       if(!r.envOwner)r.envOwner=p.id;
       ws.room=r;
@@ -303,7 +308,7 @@ wss.on('connection',ws=>{
       ensureEnvOwner(room);
       if(room.envOwner!==p.id)return reply(null,'Tylko host może zmieniać pogodę.');
       if(!changeRoomWeather(room,d.time,d.weather,Date.now()))return reply(null,'Nieprawidłowa pogoda lub pora dnia.');
-      return reply({ok:true});
+      return reply({ok:true,environment:room.environment,envOwner:room.envOwner,envRevision:room.envRevision});
     }
     if (d.action==='leave') {leave(ws);return reply({});}
     return reply(null,'Nieznana operacja');
@@ -320,8 +325,10 @@ const ticker=setInterval(()=>{
     ensureEnvOwner(room);advanceRoomWeather(room,now);
     const players=active.filter(p=>p.state&&now-p.state.t<=5000).map(p=>({...p.state,ride:p.ride,rideSeat:p.rideSeat}));
     for (const p of active) {
-      send(p.ws,{kind:'snapshot',code:room.code,tick,serverTime:now,count:active.length,
-        environment:room.environment,plowed:room.plowed||[],envOwner:room.envOwner,players:players.filter(s=>s.id!==p.id),ride:p.ride,rideSeat:p.rideSeat,rideRev:p.rideRev,echo:p.echo,brokenPosts:[...room.brokenPosts.values()],stageResults:[...room.stageResults.values()].sort((a,b)=>a.total-b.total).slice(0,30)},true);
+      // WebSocket preserves message order. Only advance the cursor if this snapshot was queued.
+      const plowed=room.plowSeq>p.plowSent?room.plowed.filter(a=>a[0]>p.plowSent).slice(0,128):[];
+      if(send(p.ws,{kind:'snapshot',code:room.code,tick,serverTime:now,count:active.length,
+        environment:room.environment,envRevision:room.envRevision,plowEpoch:room.plowEpoch,plowed,envOwner:room.envOwner,players:players.filter(s=>s.id!==p.id),ride:p.ride,rideSeat:p.rideSeat,rideRev:p.rideRev,echo:p.echo,brokenPosts:[...room.brokenPosts.values()],stageResults:[...room.stageResults.values()].sort((a,b)=>a.total-b.total).slice(0,30)},true)&&plowed.length)p.plowSent=plowed[plowed.length-1][0];
     }
   }
 },TICK);
@@ -332,4 +339,4 @@ const heartbeat=setInterval(()=>{
   }
 },15000);
 wss.on('close',()=>{clearInterval(ticker);clearInterval(heartbeat);});
-server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('REALLY V19.4.3 – serwer gotowy'));
+server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('REALLY V19.4.4 – serwer gotowy'));
