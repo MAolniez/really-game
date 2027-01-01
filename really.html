@@ -39,7 +39,7 @@ This work is based on "2027 Audi RS5 Avant" (https://sketchfab.com/3d-models/202
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REALLY V19.4.4 · DRIVE PLUS</title>
+<title>REALLY V19.4.4a · DRIVE PLUS</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif}
@@ -259,7 +259,7 @@ body.hud-hidden #hud,body.hud-hidden #driveCluster,body.hud-hidden #paceNote,bod
 <body>
 
 <div id="hud">
-<strong>REALLY · V19.4.4</strong><br>
+<strong>REALLY · V19.4.4a</strong><br>
 <span id="clutchHud">Sprzęgło: 0%</span><span id="engineHud"></span><br>
 Punkty driftu: <span id="score">0</span><br>
 Kąt poślizgu: <span id="angle">0</span>°<br>
@@ -300,7 +300,7 @@ Nawierzchnia: <span id="surfaceName">Asfalt</span><div id="hoodHud" hidden></div
 <div id="headNotice" role="status" style="position:fixed;top:75px;left:50%;transform:translateX(-50%);z-index:60;background:#18242e;padding:10px;border-radius:8px;display:none;pointer-events:none"></div><div id="status">Ładowanie grafiki 3D...</div>
 
 <div id="startScreen">
- <h1>WITAJ W REALLY V19.4.4</h1>
+ <h1>WITAJ W REALLY V19.4.4a</h1>
  <p class="subtitle">Wybierz mapę, pojazd i wygląd swojej postaci</p>
 
  <div class="startPanels">
@@ -8803,37 +8803,70 @@ async function mpCheckServer(origin,generation){
   throw e;
  }finally{clearTimeout(timer);if(healthAbort===controller)healthAbort=null;}
 }
+// V19.4.4a: WebSocket jest głównym transportem. /health jest jedynie diagnostyką.
+function mpOpenTransport(origin,generation){
+ if(generation!==netGeneration)return Promise.reject(Error('Anulowano'));
+ const url=new URL('/ws',origin);url.protocol=url.protocol==='https:'?'wss:':'ws:';
+ return new Promise((resolve,reject)=>{
+  const ws=new WebSocket(url.href);socket=ws;let didOpen=false;
+  const timer=setTimeout(()=>{
+   if(socket===ws)socket=null;
+   reject(Error('WebSocket /ws nie odpowiada w wyznaczonym czasie.'));
+   try{ws.close();}catch{}
+  },mpRecovery?7000:20000);
+  ws.onopen=()=>{
+   clearTimeout(timer);
+   if(socket!==ws||generation!==netGeneration){ws.close();reject(Error('Anulowano'));return;}
+   didOpen=true;resolve(ws);
+  };
+  ws.onerror=()=>{
+   clearTimeout(timer);
+   if(socket===ws&&!didOpen)socket=null;
+   reject(Error('Nie udało się otworzyć WebSocket /ws.'));
+   try{ws.close();}catch{}
+  };
+  ws.onclose=()=>{
+   clearTimeout(timer);reject(Error('Połączenie WebSocket zamknięte'));
+   if(socket!==ws)return;
+   socket=null;
+   for(const v of pending.values()){clearTimeout(v.timer);v.reject(Error('Połączenie z pokojem zostało przerwane'));}
+   pending.clear();
+  };
+  ws.onmessage=e=>{
+   if(socket!==ws)return;
+   let d;try{d=JSON.parse(e.data);}catch{return;}
+   if(!d||typeof d!=='object')return;
+   if(d.kind==='snapshot'){try{mpOnSnapshot(d);}catch(error){console.error('REALLY snapshot:',error);}return;}
+   const v=pending.get(d.req);if(!v)return;pending.delete(d.req);clearTimeout(v.timer);
+   d.error?v.reject(Error(d.error)):v.resolve(d.result);
+  };
+ });
+}
 function openSocket(){
  if(socket?.readyState===WebSocket.OPEN)return Promise.resolve(socket);
  if(opening)return opening;
  const generation=netGeneration;
  const task=(async()=>{
   const origin=mpServerOrigin();
-  await mpCheckServer(origin,generation);
-  if(generation!==netGeneration)throw Error('Anulowano');
-  if(!mp)mpMessage.textContent='Serwer działa. Łączenie WebSocket…';
-  const url=new URL('/ws',origin);url.protocol=url.protocol==='https:'?'wss:':'ws:';
-  return await new Promise((resolve,reject)=>{
-   const ws=new WebSocket(url.href);socket=ws;
-   const timer=setTimeout(()=>{if(socket===ws){socket=null;}reject(Error('Serwer HTTP działa, ale WebSocket nie odpowiada. Sprawdź usługę Node.js na Render.'));try{ws.close();}catch{}},mpRecovery?7000:20000);
-   ws.onopen=()=>{clearTimeout(timer);if(socket!==ws||generation!==netGeneration){ws.close();reject(Error('Anulowano'));return;}resolve(ws);};
-   ws.onerror=()=>{clearTimeout(timer);reject(Error('Nie udało się otworzyć WebSocket /ws. Sprawdź serwer Node.js.'));try{ws.close();}catch{}};
-   ws.onclose=()=>{
-    clearTimeout(timer);reject(Error('Połączenie WebSocket zamknięte'));
-    if(socket!==ws)return;
-    socket=null;
-    for(const v of pending.values()){clearTimeout(v.timer);v.reject(Error('Połączenie z pokojem zostało przerwane'));}
-    pending.clear();
-   };
-   ws.onmessage=e=>{
-    if(socket!==ws)return;
-    let d;try{d=JSON.parse(e.data);}catch{return;}
-    if(!d||typeof d!=='object')return;
-    if(d.kind==='snapshot'){try{mpOnSnapshot(d);}catch(error){console.error('REALLY snapshot:',error);}return;}
-    const v=pending.get(d.req);if(!v)return;pending.delete(d.req);clearTimeout(v.timer);
-    d.error?v.reject(Error(d.error)):v.resolve(d.result);
-   };
-  });
+  if(!mp)mpMessage.textContent='Łączenie bezpośrednio z serwerem WebSocket…';
+  // Połączenie gry nie jest blokowane przez fetch /health.
+  // Serwer nadal sprawdza PROTOCOL i GAME_BUILD w każdym żądaniu.
+  try{return await mpOpenTransport(origin,generation);}
+  catch(firstError){
+   if(generation!==netGeneration)throw Error('Anulowano');
+   if(mpRecovery)throw firstError;
+   let healthOK=false,healthMessage='';
+   try{await mpCheckServer(origin,generation);healthOK=true;}
+   catch(error){healthMessage=error.message||'Test HTTP nie powiódł się.';}
+   if(generation!==netGeneration)throw Error('Anulowano');
+   if(!mp)mpMessage.textContent='Ponawiam połączenie WebSocket…';
+   try{return await mpOpenTransport(origin,generation);}
+   catch(secondError){
+    if(generation!==netGeneration)throw Error('Anulowano');
+    if(healthOK)throw Error('HTTP działa, ale WebSocket /ws nie łączy się. Sprawdź konsolę przeglądarki (F12).');
+    throw Error((secondError.message||'WebSocket nie działa.')+' Diagnostyka HTTP: '+healthMessage);
+   }
+  }
  })();
  opening=task;
  task.finally(()=>{if(opening===task)opening=null;}).catch(()=>{});
